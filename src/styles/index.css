@@ -3,28 +3,37 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: auto;
+    background-color: #090C14;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-800 font-sans antialiased overflow-x-hidden;
+    @apply bg-[#090C14] text-slate-100 font-sans antialiased overflow-x-hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
   }
 }
 
-/* Custom Wedding Scrollbar (Navy on Light) */
+/* Custom Sleek Scrollbar (Dark Obsidian & Gold) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: #090C14;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1E3A8A;
+  background: rgba(212, 175, 55, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #0A192F;
+  background: rgba(212, 175, 55, 0.65);
 }
 
 /* Glassmorphism Styles (Crisp White Card with Deep Navy Accents & Soft Shadow) */

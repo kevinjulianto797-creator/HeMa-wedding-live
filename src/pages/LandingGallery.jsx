@@ -58,6 +58,38 @@ export function LandingGallery({ setActivePage }) {
   const [shareItem, setShareItem] = useState(null); // opens Share Sheet (with Download!)
   const [copiedLink, setCopiedLink] = useState(false);
   const [uploadProgressMap, setUploadProgressMap] = useState({});
+  const [scrollY, setScrollY] = useState(0);
+
+  useEffect(() => {
+    let rafId = null;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        setScrollY(Math.min(window.scrollY || 0, 700));
+        rafId = null;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  const smoothScrollTo = (targetY, duration = 650) => {
+    const startY = window.scrollY || window.pageYOffset;
+    const distance = targetY - startY;
+    const startTime = performance.now();
+    const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      window.scrollTo(0, startY + distance * easeInOutCubic(progress));
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
   const [isRetryingUpload, setIsRetryingUpload] = useState(false);
   const [isSyncingGlobal, setIsSyncingGlobal] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -311,14 +343,17 @@ export function LandingGallery({ setActivePage }) {
   const showNext = () => hasNext && setLightboxMoment(visibleMoments[currentIndex + 1]);
 
   return (
-    <div className="min-h-screen bg-[#090C14] text-white font-sans">
+    <div className="min-h-screen bg-[#090C14] text-white font-sans scroll-smooth touch-pan-y">
       {/* ========== HERO SECTION ========== */}
-      <section className="relative w-full min-h-[92dvh] flex flex-col justify-between overflow-hidden">
+      <section className="relative w-full min-h-[100dvh] flex flex-col justify-between overflow-hidden">
         <img
           src={heroBg}
           referrerPolicy="no-referrer"
           alt={coupleTitle}
-          className="absolute inset-0 w-full h-full object-cover object-top"
+          className="absolute inset-0 w-full h-full object-cover object-top transform-gpu will-change-transform"
+          style={{
+            transform: `translate3d(0, ${scrollY * 0.25}px, 0) scale(${1 + scrollY * 0.00018})`,
+          }}
           onError={(e) => {
             if (e.currentTarget.src !== window.location.origin + '/default-hero-bg.jpg') {
               e.currentTarget.src = '/default-hero-bg.jpg';
@@ -354,7 +389,13 @@ export function LandingGallery({ setActivePage }) {
           </button>
         </div>
 
-        <div className="relative z-10 flex flex-col items-center text-center px-6 my-auto pt-8 select-none">
+        <div
+          className="relative z-10 flex flex-col items-center text-center px-6 my-auto pt-8 select-none transform-gpu will-change-transform"
+          style={{
+            transform: `translate3d(0, ${scrollY * 0.14}px, 0)`,
+            opacity: Math.max(0.2, 1 - scrollY / 560),
+          }}
+        >
           <div
             onClick={handleTitleTap}
             className="cursor-pointer leading-[0.88] drop-shadow-[0_4px_20px_rgba(0,0,0,0.75)]"
@@ -401,8 +442,13 @@ export function LandingGallery({ setActivePage }) {
 
           <button
             type="button"
-            onClick={() => galleryRef.current?.scrollIntoView({ behavior: 'smooth' })}
-            className="text-white/70 hover:text-white animate-bounce p-1"
+            onClick={() => {
+              const target = galleryRef.current
+                ? galleryRef.current.getBoundingClientRect().top + window.scrollY - 8
+                : window.innerHeight;
+              smoothScrollTo(target, 700);
+            }}
+            className="text-white/70 hover:text-white animate-bounce p-1 transition"
             aria-label="Lihat galeri"
           >
             <ChevronDown className="w-6 h-6" />
