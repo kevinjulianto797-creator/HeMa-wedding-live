@@ -404,6 +404,431 @@ export function Admin({ setActivePage }) {
     printWindow.document.close();
   };
 
+  const handlePrintBanner60x160 = async () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Mohon izinkan pop-up browser untuk membuka & mencetak Banner 60x160 cm.');
+      return;
+    }
+
+    const groom = (weddingForm.groomName || 'Cecep').trim();
+    const bride = (weddingForm.brideName || 'Memey').trim();
+    const coupleTitle = `${groom} & ${bride}`;
+    const initials = (weddingForm.initials || `${groom[0] || 'C'}${bride[0] || 'M'}`).toUpperCase();
+    const dateText = weddingForm.weddingDateFormatted || 'Hari Bahagia';
+    const venueText = weddingForm.venueName || 'Lokasi Acara';
+    const hashtag = weddingForm.hashtag || `#${groom.replace(/\s+/g, '')}${bride.replace(/\s+/g, '')}Wedding`;
+    const cleanUrl = getCleanCoupleUrl(weddingForm);
+    const displayUrl = cleanUrl.replace(/^https?:\/\//, '');
+    const shareUrl = getShareableWeddingUrl(weddingForm);
+    const bgUrl = weddingForm.heroBgUrl
+      ? weddingForm.heroBgUrl
+      : `${window.location.origin}/default-hero-bg.jpg`;
+
+    // Generate razor-sharp 1200px QR Code for crisp 28cm x 28cm banner print
+    let hiResQr = shareQrDataUrl;
+    try {
+      hiResQr = await QRCode.toDataURL(shareUrl, {
+        width: 1200,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#0A192F', light: '#FFFFFF' },
+      });
+    } catch (e) {
+      console.warn('Fallback to standard QR:', e);
+    }
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+        <head>
+          <meta charset="utf-8" />
+          <title>Banner Stand 60x160 cm - ${coupleTitle}</title>
+          <link rel="preconnect" href="https://fonts.googleapis.com">
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+          <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+          <style>
+            @page {
+              size: 600mm 1600mm;
+              margin: 0;
+            }
+            * {
+              box-sizing: border-box;
+            }
+            html, body {
+              margin: 0;
+              padding: 0;
+              background: #05080f;
+              font-family: 'Plus Jakarta Sans', sans-serif;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+            .toolbar {
+              position: fixed;
+              top: 14px;
+              left: 50%;
+              transform: translateX(-50%);
+              z-index: 999;
+              background: rgba(10, 25, 47, 0.94);
+              border: 1px solid rgba(212, 175, 55, 0.5);
+              border-radius: 9999px;
+              padding: 10px 18px;
+              display: flex;
+              align-items: center;
+              gap: 12px;
+              color: #ffffff;
+              font-size: 13px;
+              box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+              backdrop-filter: blur(8px);
+            }
+            .toolbar button {
+              background: #D4AF37;
+              color: #070F1E;
+              border: none;
+              border-radius: 9999px;
+              padding: 8px 18px;
+              font-weight: 800;
+              font-size: 13px;
+              cursor: pointer;
+              font-family: inherit;
+            }
+            .preview-shell {
+              min-height: 100vh;
+              display: flex;
+              justify-content: center;
+              padding: 72px 16px 32px;
+            }
+            /* Physical 600mm x 1600mm scaled cleanly on screen via aspect ratio & CSS mm units */
+            .banner {
+              width: 600mm;
+              height: 1600mm;
+              position: relative;
+              overflow: hidden;
+              background: linear-gradient(180deg, #070B14 0%, #0A192F 52%, #070B14 100%);
+              color: #ffffff;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: space-between;
+              padding: 75mm 48mm 70mm;
+            }
+            /* Responsive preview scaling on normal monitor */
+            @media screen {
+              .banner {
+                width: 600px;
+                height: 1600px;
+                padding: 75px 48px 70px;
+                box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
+              }
+            }
+            .bg-photo {
+              position: absolute;
+              inset: 0;
+              width: 100%;
+              height: 100%;
+              object-fit: cover;
+              object-position: top center;
+              opacity: 0.42;
+            }
+            .bg-scrim {
+              position: absolute;
+              inset: 0;
+              background: linear-gradient(
+                180deg,
+                rgba(7, 11, 20, 0.65) 0%,
+                rgba(10, 25, 47, 0.78) 38%,
+                rgba(7, 11, 20, 0.94) 72%,
+                rgba(7, 11, 20, 0.98) 100%
+              );
+            }
+            .outer-frame {
+              position: absolute;
+              inset: 22mm;
+              border: 1.5mm solid rgba(212, 175, 55, 0.65);
+              border-radius: 12mm;
+              pointer-events: none;
+            }
+            .inner-frame {
+              position: absolute;
+              inset: 27mm;
+              border: 0.5mm dashed rgba(212, 175, 55, 0.45);
+              border-radius: 9mm;
+              pointer-events: none;
+            }
+            .content {
+              position: relative;
+              z-index: 2;
+              width: 100%;
+              height: 100%;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: space-between;
+              text-align: center;
+            }
+            .monogram {
+              width: 34mm;
+              height: 34mm;
+              border-radius: 50%;
+              border: 1mm solid #D4AF37;
+              background: rgba(7, 15, 30, 0.75);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-family: 'Playfair Display', serif;
+              font-size: 13mm;
+              font-weight: 700;
+              color: #F2D06B;
+              letter-spacing: 1mm;
+              margin: 0 auto 10mm;
+            }
+            .eyebrow {
+              font-size: 7.5mm;
+              font-weight: 700;
+              letter-spacing: 3mm;
+              color: #F2D06B;
+              text-transform: uppercase;
+              margin: 0 0 8mm;
+            }
+            .couple {
+              font-family: 'Great Vibes', cursive;
+              font-size: 46mm;
+              line-height: 0.98;
+              color: #FFFFFF;
+              margin: 0;
+              text-shadow: 0 4mm 12mm rgba(0, 0, 0, 0.65);
+            }
+            .amp {
+              display: block;
+              font-family: 'Playfair Display', serif;
+              font-style: italic;
+              font-size: 18mm;
+              color: #F2D06B;
+              margin: 3mm 0;
+            }
+            .headline {
+              font-family: 'Playfair Display', serif;
+              font-size: 13.5mm;
+              font-weight: 700;
+              color: #FFFFFF;
+              margin: 14mm 0 5mm;
+              line-height: 1.25;
+            }
+            .subline {
+              font-size: 8.5mm;
+              color: rgba(255, 255, 255, 0.78);
+              max-width: 420mm;
+              margin: 0 auto;
+              line-height: 1.5;
+              font-style: italic;
+            }
+            .divider {
+              width: 120mm;
+              height: 0.8mm;
+              background: linear-gradient(90deg, transparent, #D4AF37, transparent);
+              margin: 12mm auto;
+            }
+            .qr-card {
+              background: #FFFFFF;
+              padding: 18mm;
+              border-radius: 16mm;
+              box-shadow: 0 12mm 36mm rgba(0, 0, 0, 0.55);
+              border: 1.5mm solid #D4AF37;
+              display: inline-flex;
+              flex-direction: column;
+              align-items: center;
+              gap: 10mm;
+            }
+            .qr-card img {
+              width: 280mm;
+              height: 280mm;
+              display: block;
+            }
+            .scan-pill {
+              background: #0A192F;
+              color: #F2D06B;
+              font-size: 8.5mm;
+              font-weight: 800;
+              letter-spacing: 1.2mm;
+              text-transform: uppercase;
+              padding: 5mm 14mm;
+              border-radius: 999mm;
+            }
+            .url-text {
+              font-family: monospace;
+              font-size: 9.5mm;
+              font-weight: 700;
+              color: #F2D06B;
+              margin-top: 10mm;
+              letter-spacing: 0.3mm;
+            }
+            .steps-box {
+              width: 100%;
+              background: rgba(255, 255, 255, 0.06);
+              border: 0.7mm solid rgba(212, 175, 55, 0.4);
+              border-radius: 12mm;
+              padding: 18mm 22mm;
+              text-align: left;
+            }
+            .steps-title {
+              font-family: 'Playfair Display', serif;
+              font-size: 12mm;
+              font-weight: 700;
+              color: #F2D06B;
+              text-align: center;
+              margin: 0 0 12mm;
+              letter-spacing: 0.8mm;
+              text-transform: uppercase;
+            }
+            .step-row {
+              display: flex;
+              align-items: center;
+              gap: 10mm;
+              margin-bottom: 9mm;
+            }
+            .step-row:last-child {
+              margin-bottom: 0;
+            }
+            .step-num {
+              width: 18mm;
+              height: 18mm;
+              border-radius: 50%;
+              background: #D4AF37;
+              color: #070F1E;
+              font-size: 9.5mm;
+              font-weight: 800;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              flex-shrink: 0;
+            }
+            .step-text {
+              font-size: 9mm;
+              color: #F8FAFC;
+              line-height: 1.4;
+            }
+            .step-text strong {
+              color: #FDE68A;
+            }
+            .footer-note {
+              font-size: 7.5mm;
+              color: rgba(255, 255, 255, 0.72);
+              margin: 0 0 6mm;
+              letter-spacing: 0.4mm;
+            }
+            .hashtag {
+              font-size: 10.5mm;
+              font-weight: 800;
+              color: #F2D06B;
+              letter-spacing: 0.8mm;
+              margin: 0 0 5mm;
+            }
+            .event-meta {
+              font-size: 7.8mm;
+              color: rgba(255, 255, 255, 0.82);
+              margin: 0;
+              line-height: 1.5;
+            }
+
+            /* Screen preview overrides (1mm = 1px so 60x160 cm fits nicely as 600x1600 px) */
+            @media screen {
+              .outer-frame { inset: 22px; border-width: 1.5px; border-radius: 12px; }
+              .inner-frame { inset: 27px; border-width: 0.8px; border-radius: 9px; }
+              .monogram { width: 38px; height: 38px; border-width: 1.5px; font-size: 14px; letter-spacing: 1px; margin-bottom: 12px; }
+              .eyebrow { font-size: 9px; letter-spacing: 3px; margin-bottom: 10px; }
+              .couple { font-size: 54px; }
+              .amp { font-size: 20px; margin: 4px 0; }
+              .headline { font-size: 16px; margin: 16px 0 6px; }
+              .subline { font-size: 10px; max-width: 420px; }
+              .divider { width: 120px; height: 1px; margin: 14px auto; }
+              .qr-card { padding: 18px; border-radius: 16px; border-width: 2px; gap: 10px; }
+              .qr-card img { width: 280px; height: 280px; }
+              .scan-pill { font-size: 9px; letter-spacing: 1.2px; padding: 6px 16px; }
+              .url-text { font-size: 11px; margin-top: 12px; }
+              .steps-box { border-width: 1px; border-radius: 14px; padding: 20px 24px; }
+              .steps-title { font-size: 13px; margin-bottom: 14px; }
+              .step-row { gap: 12px; margin-bottom: 10px; }
+              .step-num { width: 22px; height: 22px; font-size: 11px; }
+              .step-text { font-size: 10.5px; }
+              .footer-note { font-size: 9px; margin-bottom: 6px; }
+              .hashtag { font-size: 12px; margin-bottom: 6px; }
+              .event-meta { font-size: 9px; }
+            }
+
+            @media print {
+              .toolbar { display: none !important; }
+              .preview-shell { padding: 0; display: block; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="toolbar">
+            <span><strong>Banner Stand 60 × 160 cm</strong> (Siap Cetak X-Banner / Roll-Up)</span>
+            <button onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+          </div>
+          <div class="preview-shell">
+            <div class="banner">
+              <img src="${bgUrl}" class="bg-photo" alt="" />
+              <div class="bg-scrim"></div>
+              <div class="outer-frame"></div>
+              <div class="inner-frame"></div>
+
+              <div class="content">
+                <div>
+                  <div class="monogram">${initials}</div>
+                  <p class="eyebrow">The Wedding Of</p>
+                  <h1 class="couple">
+                    ${groom}
+                    <span class="amp">&amp;</span>
+                    ${bride}
+                  </h1>
+                  <h2 class="headline">Abadikan &amp; Bagikan<br/>Momen Bahagia Kami</h2>
+                  <p class="subline">Setiap senyum dan doa Anda adalah kenangan terindah bagi kami.</p>
+                </div>
+
+                <div>
+                  <div class="qr-card">
+                    <img src="${hiResQr}" alt="QR Code Berbagi Momen" />
+                    <div class="scan-pill">📷 Scan Dengan Kamera HP</div>
+                  </div>
+                  <div class="url-text">${displayUrl}</div>
+                </div>
+
+                <div class="steps-box">
+                  <h3 class="steps-title">Caranya Mudah</h3>
+                  <div class="step-row">
+                    <div class="step-num">1</div>
+                    <div class="step-text"><strong>Scan QR Code</strong> di atas dengan kamera HP Anda</div>
+                  </div>
+                  <div class="step-row">
+                    <div class="step-num">2</div>
+                    <div class="step-text">Ambil <strong>Foto, Boomerang, atau Video</strong> dari kamera / galeri</div>
+                  </div>
+                  <div class="step-row">
+                    <div class="step-num">3</div>
+                    <div class="step-text">Pilih <strong>Bingkai</strong> &amp; kirim ucapan <strong>Teks / Voice Note</strong> (bisa <em>Publik</em> / <em>Privat</em>)</div>
+                  </div>
+                  <div class="step-row">
+                    <div class="step-num">4</div>
+                    <div class="step-text">Klik <strong>Kirim!</strong> Momen langsung tampil di galeri bersama</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="divider"></div>
+                  <p class="footer-note">Tanpa perlu download aplikasi &bull; Gratis &amp; praktis</p>
+                  <p class="hashtag">${hashtag}</p>
+                  <p class="event-meta"><strong>${dateText}</strong><br/>${venueText}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   const handleSaveWeddingSettings = async (e) => {
     e.preventDefault();
     setIsSavingWeddingInfo(true);
@@ -1006,11 +1431,20 @@ export function Admin({ setActivePage }) {
               <div className="flex flex-wrap gap-2 pt-1 justify-center sm:justify-start">
                 <button
                   type="button"
-                  onClick={handlePrintBarcodePdf}
-                  className="px-4 py-2.5 bg-navy-950 hover:bg-navy-900 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-md transition"
+                  onClick={handlePrintBanner60x160}
+                  className="px-4 py-2.5 bg-gradient-to-r from-navy-950 to-navy-800 hover:brightness-110 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-md transition"
                 >
                   <Printer className="w-4 h-4 text-gold-400" />
-                  <span>Unduh PDF / Cetak Barcode Standee</span>
+                  <span>Cetak Banner Stand 60×160 cm</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrintBarcodePdf}
+                  className="px-3.5 py-2.5 bg-navy-50 hover:bg-navy-100 text-navy-950 border border-navy-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
+                >
+                  <Printer className="w-3.5 h-3.5 text-navy-700" />
+                  <span>Cetak A4 / Standee Meja</span>
                 </button>
 
                 <button
