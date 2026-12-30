@@ -234,6 +234,9 @@ class SyncService {
       window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
     } catch (error) {
       console.error('❌ [SyncService] Gagal saat sinkronisasi:', error);
+      if (force) {
+        this.emitToast('error', `Gagal sinkron: ${error?.message || 'Kesalahan internal.'}`);
+      }
     } finally {
       this.isSyncing = false;
       this.notifyListeners();

@@ -49,8 +49,8 @@ export async function saveWish(wish) {
 
 export async function getPendingWishes() {
   const db = await initDB();
-  const tx = db.transaction('wishes', 'readonly');
-  return tx.store.index('synced').getAll(false);
+  const all = await db.getAll('wishes');
+  return all.filter((w) => !w.synced);
 }
 
 export async function getAllWishes() {
@@ -121,8 +121,8 @@ export async function updateMomentFields(id, patch) {
 
 export async function getPendingMoments() {
   const db = await initDB();
-  const tx = db.transaction('moments', 'readonly');
-  return tx.store.index('synced').getAll(false);
+  const all = await db.getAll('moments');
+  return all.filter((m) => !m.synced);
 }
 
 export async function getAllMoments() {
