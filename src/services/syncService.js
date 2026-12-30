@@ -13,6 +13,7 @@ import {
   uploadVideoResumable,
   completeResumableUpload,
   pullCloudData,
+  getGoogleSettings,
 } from './googleSync';
 import { getWeddingSettings, saveWeddingSettings } from './weddingSettings';
 
@@ -98,11 +99,16 @@ class SyncService {
   }
 
   async syncMoment(item) {
+    const gSettings = getGoogleSettings();
+    if (!gSettings.sheetsWebhookUrl || !gSettings.sheetsWebhookUrl.startsWith('http')) {
+      throw new Error('Webhook Google Apps Script belum diatur di menu Admin.');
+    }
+
     const fileSize = item.fileBlob?.size || item.fileSize || 0;
     const isLargeVideo = item.type === 'video' && item.fileBlob instanceof Blob && fileSize >= RESUMABLE_THRESHOLD_BYTES;
 
     if (isLargeVideo) {
-      await updateMomentFields(item.id, { uploadStatus: 'uploading' });
+      await updateMomentFields(item.id, { uploadStatus: 'uploading', uploadError: '' });
       this.emitProgress(item.id, item.uploadProgress || 2, 'uploading');
 
       const { fileId } = await uploadVideoResumable(item, {
@@ -125,7 +131,7 @@ class SyncService {
     }
 
     // Standard Base64 upload (framed photo / boomerang / small video < 12MB)
-    await updateMomentFields(item.id, { uploadStatus: 'uploading' });
+    await updateMomentFields(item.id, { uploadStatus: 'uploading', uploadError: '' });
     this.emitProgress(item.id, 30, 'uploading');
     await syncMediaToGoogle(item);
     await markMomentSynced(item.id, { clearBlob: item.type === 'video' });
@@ -135,10 +141,25 @@ class SyncService {
   async syncAll() {
     if (this.isSyncing || !this.isOnline) return;
 
+    const gSettings = getGoogleSettings();
+    const hasWebhook = Boolean(gSettings.sheetsWebhookUrl && gSettings.sheetsWebhookUrl.startsWith('http'));
+
     this.isSyncing = true;
     this.notifyListeners();
 
     try {
+      // If webhook isn't configured yet, immediately mark pending items as 'error' instead of spinning forever
+      if (!hasWebhook) {
+        const pendingMoments = await getPendingMoments();
+        for (const item of pendingMoments) {
+          const msg = 'URL Apps Script belum diatur di menu Admin (Integrasi Google).';
+          await updateMomentFields(item.id, { uploadStatus: 'error', uploadError: msg });
+          this.emitProgress(item.id, 0, 'error', msg);
+        }
+        window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
+        return;
+      }
+
       // 1. Legacy standalone wishes
       const pendingWishes = await getPendingWishes();
       for (const item of pendingWishes) {
@@ -156,9 +177,10 @@ class SyncService {
         try {
           await this.syncMoment(item);
         } catch (errMedia) {
-          console.warn('Gagal sync media, akan dicoba lagi otomatis:', errMedia);
-          await updateMomentFields(item.id, { uploadStatus: 'pending' });
-          this.emitProgress(item.id, item.uploadProgress || 0, 'pending', errMedia?.message || 'Menunggu sinyal stabil');
+          const msg = errMedia?.message || 'Gagal mengunggah, coba lagi.';
+          console.warn('Gagal sync media:', errMedia);
+          await updateMomentFields(item.id, { uploadStatus: 'error', uploadError: msg });
+          this.emitProgress(item.id, item.uploadProgress || 0, 'error', msg);
         }
       }
 

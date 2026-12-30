@@ -18,10 +18,19 @@ import {
   Clock,
   Volume2,
   Layers,
+  Copy,
+  Check,
+  MessageCircle,
+  AlertCircle,
 } from 'lucide-react';
 import { CaptureFlowModal } from '../components/CaptureFlowModal';
 import { AudioPlayer } from '../components/AudioPlayer';
-import { getWeddingSettings, getWhatsAppShareText } from '../services/weddingSettings';
+import { MomentMedia } from '../components/MomentMedia';
+import {
+  getWeddingSettings,
+  getCleanCoupleUrl,
+  getWhatsAppShareText,
+} from '../services/weddingSettings';
 import { getAllMoments, updateMomentLikes } from '../services/db';
 import {
   getDeviceId,
@@ -35,27 +44,17 @@ const isGoogleDriveUrl = (url) =>
   typeof url === 'string' &&
   (url.includes('drive.google.com') || url.includes('docs.google.com') || url.includes('googleusercontent.com'));
 
-const getDriveEmbedUrl = (url) => {
-  if (!url) return '';
-  const match = url.match(/[-\w]{25,}/);
-  return match ? `https://drive.google.com/file/d/${match[0]}/preview` : url;
-};
-
-const getDriveThumbUrl = (url) => {
-  if (!url) return '';
-  const match = url.match(/[-\w]{25,}/);
-  return match ? `https://drive.google.com/thumbnail?id=${match[0]}&sz=w800` : '';
-};
-
 export function LandingGallery({ setActivePage }) {
   const [settings, setSettings] = useState(getWeddingSettings());
   const [moments, setMoments] = useState([]);
-  const [sortBy, setSortBy] = useState('latest'); // 'latest' | 'popular'
+  const [sortBy, setSortBy] = useState('latest');
   const [isCaptureOpen, setIsCaptureOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [likedIds, setLikedIds] = useState(() => getLikedMomentIds());
   const [lightboxMoment, setLightboxMoment] = useState(null);
+  const [shareItem, setShareItem] = useState(null); // opens Share Sheet (with Download!)
+  const [copiedLink, setCopiedLink] = useState(false);
   const [uploadProgressMap, setUploadProgressMap] = useState({});
 
   const galleryRef = useRef(null);
@@ -72,7 +71,7 @@ export function LandingGallery({ setActivePage }) {
     };
     const handleSyncComplete = () => loadMoments();
     const handleProgress = (e) => {
-      const { momentId, progress, status } = e.detail || {};
+      const { momentId, progress, status, error } = e.detail || {};
       if (!momentId) return;
       setUploadProgressMap((prev) => {
         if (status === 'synced') {
@@ -80,7 +79,7 @@ export function LandingGallery({ setActivePage }) {
           delete next[momentId];
           return next;
         }
-        return { ...prev, [momentId]: { progress: progress || 0, status } };
+        return { ...prev, [momentId]: { progress: progress || 0, status, error: error || '' } };
       });
     };
 
@@ -109,7 +108,6 @@ export function LandingGallery({ setActivePage }) {
     }
   };
 
-  // Visibility rule: show all PUBLIC moments + user's OWN PRIVATE moments
   const visibleMoments = moments
     .filter((m) => m.visibility !== 'private' || m.deviceId === myDeviceId)
     .sort((a, b) => {
@@ -124,6 +122,13 @@ export function LandingGallery({ setActivePage }) {
   ).size;
 
   const pendingMoments = moments.filter((m) => m.synced === false);
+  const errorMoments = pendingMoments.filter(
+    (m) => uploadProgressMap[m.id]?.status === 'error' || m.uploadStatus === 'error'
+  );
+  const uploadingMoments = pendingMoments.filter(
+    (m) => !errorMoments.find((e) => e.id === m.id)
+  );
+
   const coupleTitle = settings.coupleTitle || `${settings.groomName || 'Cecep'} & ${settings.brideName || 'Memey'}`;
   const groom = settings.groomName || 'Cecep';
   const bride = settings.brideName || 'Memey';
@@ -131,7 +136,6 @@ export function LandingGallery({ setActivePage }) {
   const hashtag = settings.hashtag || `#${groom.replace(/\s+/g, '')}${bride.replace(/\s+/g, '')}Wedding`;
   const eventStatus = settings.eventStatus || 'Acara sedang berlangsung!';
 
-  // Hidden 5-tap admin access on couple name
   const handleTitleTap = () => {
     tapCountRef.current += 1;
     if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
@@ -155,7 +159,7 @@ export function LandingGallery({ setActivePage }) {
     }
   };
 
-  const handleShare = async () => {
+  const handleShareEvent = async () => {
     const shareText = getWhatsAppShareText(settings);
     if (navigator.share) {
       try {
@@ -183,28 +187,66 @@ export function LandingGallery({ setActivePage }) {
         prev ? { ...prev, likes: Math.max(0, Number(prev.likes || 0) + delta) } : prev
       );
     }
-
     syncMomentLikeToGoogle(item.momentId || item.id, delta);
   };
 
-  const handleDownload = (item, e) => {
-    if (e) e.stopPropagation();
-    const ext = item.type === 'photo' ? 'jpg' : 'mp4';
-    const url = item.previewUrl;
-    if (!url) return;
-    if (isGoogleDriveUrl(url) && item.driveFileId) {
+  const handleDownloadMoment = (item) => {
+    if (!item) return;
+    const ext = item.type === 'photo' ? 'jpg' : (item.mimeType?.includes('webm') ? 'webm' : 'mp4');
+    const fileName = `Momen_${(item.uploaderName || 'Wedding').replace(/\s+/g, '_')}.${ext}`;
+
+    if (item.fileBlob instanceof Blob) {
+      const url = URL.createObjectURL(item.fileBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return;
+    }
+
+    if (isGoogleDriveUrl(item.previewUrl) && item.driveFileId) {
       window.open(`https://drive.google.com/uc?export=download&id=${item.driveFileId}`, '_blank');
       return;
     }
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Momen_${(item.uploaderName || 'Wedding').replace(/\s+/g, '_')}.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+
+    if (item.previewUrl) {
+      const a = document.createElement('a');
+      a.href = item.previewUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
   };
 
-  // Lightbox swipe navigation
+  const handleNativeShareMoment = async (item) => {
+    const shareUrl = getCleanCoupleUrl(settings);
+    const caption = item.caption
+      ? `"${item.caption}" — ${item.uploaderName}\n${coupleTitle}`
+      : `Momen dari ${item.uploaderName} di pernikahan ${coupleTitle}`;
+
+    try {
+      if (navigator.share) {
+        if (item.fileBlob instanceof Blob && navigator.canShare) {
+          const ext = item.type === 'photo' ? 'jpg' : (item.mimeType?.includes('webm') ? 'webm' : 'mp4');
+          const file = new File([item.fileBlob], `Momen_${(item.uploaderName || 'Wedding').replace(/\s+/g, '_')}.${ext}`, {
+            type: item.fileBlob.type || (item.type === 'photo' ? 'image/jpeg' : 'video/mp4'),
+          });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: coupleTitle, text: caption, files: [file] });
+            return;
+          }
+        }
+        await navigator.share({ title: coupleTitle, text: caption, url: shareUrl });
+        return;
+      }
+    } catch {}
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${caption}\n${shareUrl}`)}`, '_blank');
+  };
+
   const currentIndex = lightboxMoment
     ? visibleMoments.findIndex((m) => m.id === lightboxMoment.id)
     : -1;
@@ -216,9 +258,8 @@ export function LandingGallery({ setActivePage }) {
 
   return (
     <div className="min-h-screen bg-[#090C14] text-white font-sans">
-      {/* ========== HERO SECTION (GAMBAR 1 + BACKGROUND GAMBAR 7 / AI DEFAULT) ========== */}
+      {/* ========== HERO SECTION ========== */}
       <section className="relative w-full min-h-[92dvh] flex flex-col justify-between overflow-hidden">
-        {/* Background Photo */}
         <img
           src={heroBg}
           alt={coupleTitle}
@@ -229,10 +270,8 @@ export function LandingGallery({ setActivePage }) {
             }
           }}
         />
-        {/* Luxury dark vignette gradient */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-[#090C14]" />
 
-        {/* Top Bar */}
         <div className="relative z-10 flex items-center justify-between px-4 pt-4">
           <div className="flex items-center gap-2">
             <button
@@ -243,7 +282,6 @@ export function LandingGallery({ setActivePage }) {
             >
               <ArrowLeft className="w-4 h-4 text-white" />
             </button>
-
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/45 border border-white/15 backdrop-blur-md text-[11px] font-extrabold tracking-wider uppercase">
               <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
               <span>{isOnline ? 'LIVE' : 'OFFLINE'}</span>
@@ -261,7 +299,6 @@ export function LandingGallery({ setActivePage }) {
           </button>
         </div>
 
-        {/* Center Couple Title & Details */}
         <div className="relative z-10 flex flex-col items-center text-center px-6 my-auto pt-8 select-none">
           <div
             onClick={handleTitleTap}
@@ -280,19 +317,17 @@ export function LandingGallery({ setActivePage }) {
             {hashtag}
           </p>
 
-          {/* Status Pill */}
           <div className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-900/75 border border-emerald-400/35 backdrop-blur-md text-xs font-semibold text-emerald-200 shadow-lg">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
             <span>{eventStatus}</span>
           </div>
         </div>
 
-        {/* Bottom CTA Buttons & Down Arrow */}
         <div className="relative z-10 flex flex-col items-center gap-5 pb-6 px-4">
           <div className="flex items-center justify-center gap-3">
             <button
               type="button"
-              onClick={handleShare}
+              onClick={handleShareEvent}
               className="w-12 h-12 rounded-full bg-black/55 hover:bg-black/75 border border-gold-500/60 text-gold-400 backdrop-blur-md flex items-center justify-center transition active:scale-95 shadow-xl"
               aria-label="Bagikan link"
             >
@@ -320,18 +355,39 @@ export function LandingGallery({ setActivePage }) {
         </div>
       </section>
 
-      {/* ========== GALLERY SECTION (GAMBAR 6) ========== */}
+      {/* ========== GALLERY SECTION ========== */}
       <section ref={galleryRef} className="max-w-lg mx-auto px-4 pt-4 pb-16 space-y-5">
-        {/* Pending Upload Queue Banner (auto-resume info) */}
-        {pendingMoments.length > 0 && (
+        {/* Upload Error / Pending Banner (never spins forever!) */}
+        {errorMoments.length > 0 && (
+          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/35 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-2 font-semibold text-rose-200">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{errorMoments.length} momen belum terkirim</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => syncService.syncAll()}
+                className="text-[11px] font-bold text-gold-400 underline shrink-0"
+              >
+                Coba Lagi
+              </button>
+            </div>
+            <p className="text-[11px] text-rose-200/80 leading-relaxed">
+              {uploadProgressMap[errorMoments[0].id]?.error || errorMoments[0].uploadError || 'Periksa koneksi internet atau pengaturan URL Apps Script di menu Admin.'}
+            </p>
+          </div>
+        )}
+
+        {uploadingMoments.length > 0 && (
           <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="flex items-center gap-2 font-semibold text-amber-200">
                 <Clock className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>
                   {isOnline
-                    ? `Mengirim ${pendingMoments.length} momen ke Google Drive...`
-                    : `${pendingMoments.length} momen menunggu sinyal`}
+                    ? `Mengirim ${uploadingMoments.length} momen ke Google Drive...`
+                    : `${uploadingMoments.length} momen menunggu sinyal`}
                 </span>
               </span>
               {isOnline && (
@@ -344,9 +400,8 @@ export function LandingGallery({ setActivePage }) {
                 </button>
               )}
             </div>
-            {pendingMoments.map((pm) => {
-              const info = uploadProgressMap[pm.id];
-              const pct = info ? info.progress : pm.uploadProgress || 0;
+            {uploadingMoments.map((pm) => {
+              const pct = uploadProgressMap[pm.id]?.progress || pm.uploadProgress || 0;
               return pct > 0 ? (
                 <div key={pm.id} className="space-y-1">
                   <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
@@ -364,7 +419,7 @@ export function LandingGallery({ setActivePage }) {
           </div>
         )}
 
-        {/* Stats & Filter Pill (Gambar 6) */}
+        {/* Stats & Filter Pill */}
         <div className="bg-[#141720] border border-white/10 rounded-3xl px-4 py-3 flex items-center justify-between shadow-lg">
           <div className="flex-1 text-center">
             <p className="font-serif italic text-xl font-bold text-white leading-none">
@@ -372,18 +427,14 @@ export function LandingGallery({ setActivePage }) {
             </p>
             <p className="text-[11px] text-white/55 mt-1">Momen</p>
           </div>
-
           <div className="w-px h-8 bg-white/10" />
-
           <div className="flex-1 text-center">
             <p className="font-serif italic text-xl font-bold text-white leading-none">
               {String(uniqueGuestsCount).padStart(2, '0')}
             </p>
             <p className="text-[11px] text-white/55 mt-1">Tamu</p>
           </div>
-
           <div className="w-px h-8 bg-white/10" />
-
           <button
             type="button"
             onClick={() => setSortBy((s) => (s === 'latest' ? 'popular' : 'latest'))}
@@ -396,7 +447,7 @@ export function LandingGallery({ setActivePage }) {
           </button>
         </div>
 
-        {/* Empty State (Gambar 1) */}
+        {/* Empty State */}
         {visibleMoments.length === 0 ? (
           <div className="py-16 text-center space-y-3">
             <ImageIcon className="w-10 h-10 text-white/25 mx-auto stroke-[1.5]" />
@@ -405,13 +456,12 @@ export function LandingGallery({ setActivePage }) {
             </p>
           </div>
         ) : (
-          /* Moments Grid (Gambar 6) */
           <div className="grid grid-cols-2 gap-3">
             {visibleMoments.map((item) => {
               const isMine = item.deviceId && item.deviceId === myDeviceId;
               const isPrivate = item.visibility === 'private';
               const isLiked = likedIds.has(item.id);
-              const isVideo = item.type === 'video' || item.type === 'boomerang';
+              const isVideoItem = item.type === 'video';
 
               return (
                 <div
@@ -419,50 +469,27 @@ export function LandingGallery({ setActivePage }) {
                   onClick={() => setLightboxMoment(item)}
                   className="group relative rounded-2xl overflow-hidden bg-[#141720] border border-white/10 cursor-pointer shadow-lg aspect-[3/4.6] flex flex-col justify-end"
                 >
-                  {/* Media */}
-                  {isVideo ? (
-                    item.previewUrl && !isGoogleDriveUrl(item.previewUrl) ? (
-                      <video
-                        src={item.previewUrl}
-                        autoPlay={item.type === 'boomerang'}
-                        loop={item.type === 'boomerang'}
-                        muted
-                        playsInline
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                    ) : (
-                      <img
-                        src={item.thumbnailUrl || getDriveThumbUrl(item.previewUrl) || '/default-hero-bg.jpg'}
-                        alt={item.caption || item.uploaderName}
-                        className="absolute inset-0 w-full h-full object-cover"
-                        loading="lazy"
-                      />
-                    )
-                  ) : (
-                    <img
-                      src={item.previewUrl}
-                      alt={item.caption || item.uploaderName}
-                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                      loading="lazy"
-                    />
-                  )}
+                  <MomentMedia
+                    item={item}
+                    mode="card"
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  />
 
-                  {/* Dark bottom scrim */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/25 pointer-events-none" />
 
-                  {/* Top badges */}
+                  {/* Top Badges */}
                   <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
                     <span className="px-2 py-1 rounded-full bg-black/55 border border-white/15 backdrop-blur-sm text-[10px] font-bold text-white flex items-center gap-1">
                       {item.type === 'boomerang' ? (
                         <Repeat className="w-3 h-3 text-gold-400" />
-                      ) : item.type === 'video' ? (
+                      ) : isVideoItem ? (
                         <Play className="w-3 h-3 text-gold-400 fill-gold-400" />
                       ) : item.layout === 'strip2' ? (
                         <Layers className="w-3 h-3 text-white" />
                       ) : (
                         <ImageIcon className="w-3 h-3 text-white" />
                       )}
-                      {item.type === 'boomerang' ? 'Loop' : item.type === 'video' ? 'Video' : item.layout === 'strip2' ? '2' : '1'}
+                      {item.type === 'boomerang' ? 'Loop' : isVideoItem ? 'Video' : item.layout === 'strip2' ? '2' : '1'}
                     </span>
 
                     <button
@@ -470,27 +497,14 @@ export function LandingGallery({ setActivePage }) {
                       onClick={(e) => handleToggleLike(item, e)}
                       className="flex items-center gap-1 px-2 py-1 rounded-full bg-black/55 border border-white/15 backdrop-blur-sm transition active:scale-90"
                     >
-                      <Heart
-                        className={`w-3.5 h-3.5 ${
-                          isLiked ? 'text-rose-500 fill-rose-500' : 'text-white'
-                        }`}
-                      />
+                      <Heart className={`w-3.5 h-3.5 ${isLiked ? 'text-rose-500 fill-rose-500' : 'text-white'}`} />
                       {(item.likes || 0) > 0 && (
                         <span className="text-[10px] font-bold text-white">{item.likes}</span>
                       )}
                     </button>
                   </div>
 
-                  {/* Center play indicator for Drive videos */}
-                  {item.type === 'video' && isGoogleDriveUrl(item.previewUrl) && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <div className="w-10 h-10 rounded-full bg-black/60 border border-white/30 flex items-center justify-center backdrop-blur-sm">
-                        <Play className="w-4 h-4 fill-white text-white ml-0.5" />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Bottom Info */}
+                  {/* Bottom Info + SHARE icon (replaces Download icon!) */}
                   <div className="relative z-10 p-2.5 flex items-end justify-between gap-1.5">
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <p className="text-xs font-bold text-white truncate">
@@ -519,11 +533,14 @@ export function LandingGallery({ setActivePage }) {
 
                     <button
                       type="button"
-                      onClick={(e) => handleDownload(item, e)}
-                      className="w-7 h-7 rounded-full bg-white/15 hover:bg-gold-500 hover:text-navy-950 border border-white/20 flex items-center justify-center shrink-0 transition"
-                      title="Unduh Momen"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShareItem(item);
+                      }}
+                      className="w-8 h-8 rounded-full bg-white/15 hover:bg-gold-500 hover:text-navy-950 border border-white/20 flex items-center justify-center shrink-0 transition"
+                      title="Bagikan / Unduh Momen"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Share2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -532,13 +549,12 @@ export function LandingGallery({ setActivePage }) {
           </div>
         )}
 
-        {/* Footer note */}
         <p className="text-[10px] text-center text-white/25 pt-6">
           {publicCount} momen publik • Ditenagai HeMa Wedding Live
         </p>
       </section>
 
-      {/* Capture Flow Modal (Gambar 2 → 3 → 4 → 5) */}
+      {/* Capture Flow Modal */}
       <CaptureFlowModal
         isOpen={isCaptureOpen}
         onClose={() => setIsCaptureOpen(false)}
@@ -564,7 +580,6 @@ export function LandingGallery({ setActivePage }) {
             touchStartXRef.current = null;
           }}
         >
-          {/* Lightbox Top Bar */}
           <div className="flex items-center justify-between">
             <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold">
               {currentIndex + 1} / {visibleMoments.length}
@@ -578,7 +593,6 @@ export function LandingGallery({ setActivePage }) {
             </button>
           </div>
 
-          {/* Lightbox Center Media */}
           <div className="relative flex-1 flex items-center justify-center my-3 min-h-0">
             {hasPrev && (
               <button
@@ -590,34 +604,11 @@ export function LandingGallery({ setActivePage }) {
               </button>
             )}
 
-            {lightboxMoment.type === 'video' || lightboxMoment.type === 'boomerang' ? (
-              isGoogleDriveUrl(lightboxMoment.previewUrl) ? (
-                <div className="w-[94vw] max-w-2xl h-[55dvh] sm:h-[65dvh] rounded-2xl overflow-hidden bg-black border border-white/15">
-                  <iframe
-                    src={getDriveEmbedUrl(lightboxMoment.previewUrl)}
-                    className="w-full h-full border-0"
-                    allow="autoplay; encrypted-media; fullscreen"
-                    allowFullScreen
-                    title={lightboxMoment.uploaderName}
-                  />
-                </div>
-              ) : (
-                <video
-                  src={lightboxMoment.previewUrl}
-                  controls={lightboxMoment.type === 'video'}
-                  autoPlay
-                  loop={lightboxMoment.type === 'boomerang'}
-                  playsInline
-                  className="max-h-[58dvh] w-auto max-w-full rounded-2xl border border-white/15 bg-black object-contain"
-                />
-              )
-            ) : (
-              <img
-                src={lightboxMoment.previewUrl}
-                alt={lightboxMoment.uploaderName}
-                className="max-h-[58dvh] w-auto max-w-full rounded-2xl border border-white/15 object-contain"
-              />
-            )}
+            <MomentMedia
+              item={lightboxMoment}
+              mode="lightbox"
+              className="max-h-[58dvh] w-auto max-w-full rounded-2xl border border-white/15 bg-black object-contain"
+            />
 
             {hasNext && (
               <button
@@ -630,14 +621,11 @@ export function LandingGallery({ setActivePage }) {
             )}
           </div>
 
-          {/* Lightbox Bottom Wish Card */}
           <div className="w-full max-w-lg mx-auto bg-[#161513] border border-white/15 rounded-2xl p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-white truncate">
-                    {lightboxMoment.uploaderName}
-                  </span>
+                  <span className="text-sm font-bold text-white truncate">{lightboxMoment.uploaderName}</span>
                   {lightboxMoment.visibility === 'private' && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-gold-500/20 border border-gold-400/50 text-gold-300 text-[9px] font-bold">
                       <Lock className="w-2.5 h-2.5" /> Privat
@@ -660,20 +648,16 @@ export function LandingGallery({ setActivePage }) {
                   onClick={(e) => handleToggleLike(lightboxMoment, e)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold"
                 >
-                  <Heart
-                    className={`w-4 h-4 ${
-                      likedIds.has(lightboxMoment.id) ? 'text-rose-500 fill-rose-500' : 'text-white'
-                    }`}
-                  />
+                  <Heart className={`w-4 h-4 ${likedIds.has(lightboxMoment.id) ? 'text-rose-500 fill-rose-500' : 'text-white'}`} />
                   <span>{lightboxMoment.likes || 0}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={(e) => handleDownload(lightboxMoment, e)}
+                  onClick={() => setShareItem(lightboxMoment)}
                   className="p-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-navy-950 transition"
-                  title="Unduh"
+                  title="Bagikan / Unduh"
                 >
-                  <Download className="w-4 h-4" />
+                  <Share2 className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -692,6 +676,93 @@ export function LandingGallery({ setActivePage }) {
                 audioDuration={lightboxMoment.audioDuration || 15}
               />
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ========== SHARE SHEET MODAL (WITH UNDUH / DOWNLOAD BUTTON!) ========== */}
+      {shareItem && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-3"
+          onClick={() => setShareItem(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-[#161513] border border-white/15 rounded-3xl p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-white/10">
+              <div>
+                <h4 className="font-serif font-bold text-base text-white">Bagikan Momen</h4>
+                <p className="text-[11px] text-white/55 truncate max-w-[230px]">
+                  Dari {shareItem.uploaderName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareItem(null)}
+                className="p-1.5 rounded-full text-white/60 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {/* Primary Action: Download / Unduh */}
+              <button
+                type="button"
+                onClick={() => {
+                  handleDownloadMoment(shareItem);
+                  setShareItem(null);
+                }}
+                className="w-full py-3 px-4 rounded-2xl bg-gold-500 hover:bg-gold-400 text-navy-950 font-bold text-xs flex items-center justify-center gap-2 transition shadow-md"
+              >
+                <Download className="w-4 h-4" />
+                <span>Unduh Momen ({shareItem.type === 'photo' ? 'JPG' : 'Video'})</span>
+              </button>
+
+              {/* Share to WhatsApp */}
+              <button
+                type="button"
+                onClick={() => {
+                  const url = getCleanCoupleUrl(settings);
+                  const text = `Lihat momen dari ${shareItem.uploaderName} di pernikahan ${coupleTitle}${shareItem.caption ? `: "${shareItem.caption}"` : ''}\n${url}`;
+                  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+                  setShareItem(null);
+                }}
+                className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Kirim ke WhatsApp</span>
+              </button>
+
+              {/* Copy Link + Native Share */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(getCleanCoupleUrl(settings));
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 2000);
+                  }}
+                  className="py-2.5 px-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                >
+                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedLink ? 'Tersalin!' : 'Salin Link'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleNativeShareMoment(shareItem);
+                    setShareItem(null);
+                  }}
+                  className="py-2.5 px-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                >
+                  <Share2 className="w-3.5 h-3.5 text-gold-400" />
+                  <span>Lainnya</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -101,6 +101,7 @@ export async function saveMoment(moment) {
     uploadOffset: Number(moment.uploadOffset || 0),
     uploadProgress: Number(moment.uploadProgress || 0),
     uploadStatus: moment.uploadStatus || (moment.synced ? 'synced' : 'pending'), // 'pending' | 'uploading' | 'error' | 'synced'
+    uploadError: moment.uploadError || '',
     likes: Number(moment.likes || 0),
     timestamp: moment.timestamp || new Date().toISOString(),
     synced: moment.synced ?? false,
@@ -137,6 +138,7 @@ export async function markMomentSynced(id, extra = {}) {
     item.synced = true;
     item.uploadStatus = 'synced';
     item.uploadProgress = 100;
+    item.uploadError = '';
     item.resumableUploadUrl = '';
     item.uploadOffset = 0;
     // Free large local binary blob once safely uploaded to Google Drive!
