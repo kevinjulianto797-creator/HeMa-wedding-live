@@ -1,9 +1,10 @@
-const CACHE_NAME = 'hema-wedding-v1';
+const CACHE_NAME = 'hema-wedding-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/wedding-ring.svg',
-  '/manifest.json'
+  '/manifest.json',
+  '/default-hero-bg.jpg'
 ];
 
 self.addEventListener('install', (event) => {

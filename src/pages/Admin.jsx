@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Lock, 
   FileSpreadsheet, 
@@ -17,9 +17,15 @@ import {
   Copy,
   Check,
   Printer,
-  AlertTriangle
+  AlertTriangle,
+  Image as ImageIcon,
+  Upload,
+  RotateCcw,
+  Play
 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { AudioPlayer } from '../components/AudioPlayer';
+import { compressImage } from '../utils/imageCompressor';
 import { 
   getWeddingSettings, 
   saveWeddingSettings,
@@ -33,7 +39,8 @@ import {
   exportWishesToCSV,
   getSyncLogs,
   testGoogleConnection,
-  syncEventSettingsToGoogle
+  syncEventSettingsToGoogle,
+  uploadHeroBgToGoogle
 } from '../services/googleSync';
 import { getAllWishes, getAllMoments, clearAllEventData } from '../services/db';
 
@@ -60,9 +67,16 @@ export function Admin({ setActivePage }) {
   const [testingGoogle, setTestingGoogle] = useState(false);
   const [googleTestStatus, setGoogleTestStatus] = useState(null);
 
-  // Stats & Logs
+  // Stats, Moments & Logs
   const [stats, setStats] = useState({ wishes: 0, moments: 0 });
+  const [allMoments, setAllMoments] = useState([]);
+  const [momentFilter, setMomentFilter] = useState('all'); // 'all' | 'public' | 'private'
   const [auditLogs, setAuditLogs] = useState([]);
+
+  // Hero Background Upload
+  const [isUploadingBg, setIsUploadingBg] = useState(false);
+  const [bgUploadMsg, setBgUploadMsg] = useState('');
+  const bgFileInputRef = useRef(null);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -81,8 +95,52 @@ export function Admin({ setActivePage }) {
       getAllMoments(),
     ]);
 
+    setAllMoments(m || []);
     setStats({ wishes: w.length, moments: m.length });
     setAuditLogs(getSyncLogs());
+  };
+
+  const handleHeroBgUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsUploadingBg(true);
+    setBgUploadMsg('');
+    try {
+      const reader = new FileReader();
+      const dataUrl = await new Promise((resolve, reject) => {
+        reader.onload = (ev) => resolve(ev.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const compressedDataUrl = await compressImage(dataUrl, 1440, 0.85);
+      const updated = saveWeddingSettings({ ...weddingForm, heroBgUrl: compressedDataUrl });
+      setWeddingForm(updated);
+
+      // Upload to Google Drive & sync via Pengaturan_Acara if Webhook configured
+      const gSettings = getGoogleSettings();
+      if (gSettings.sheetsWebhookUrl && gSettings.sheetsWebhookUrl.startsWith('http')) {
+        const resBlob = await (await fetch(compressedDataUrl)).blob();
+        await uploadHeroBgToGoogle(new File([resBlob], 'hero-bg.jpg', { type: 'image/jpeg' }));
+        setBgUploadMsg('✅ Background berhasil diunggah ke Google Drive & disinkronkan!');
+      } else {
+        setBgUploadMsg('✅ Background tersimpan lokal. Hubungkan URL Apps Script agar ikut tampil di HP tamu.');
+      }
+      setTimeout(() => setBgUploadMsg(''), 5000);
+    } catch (err) {
+      console.error(err);
+      alert('Gagal mengganti background: ' + (err.message || 'Terjadi kesalahan'));
+    } finally {
+      setIsUploadingBg(false);
+    }
+  };
+
+  const handleResetHeroBg = async () => {
+    const updated = saveWeddingSettings({ ...weddingForm, heroBgUrl: '' });
+    setWeddingForm(updated);
+    await syncEventSettingsToGoogle(updated);
+    setBgUploadMsg('Background dikembalikan ke default editorial AI.');
+    setTimeout(() => setBgUploadMsg(''), 4000);
   };
 
   const handleLogin = (e) => {
@@ -565,6 +623,17 @@ export function Admin({ setActivePage }) {
           <span>Nama & Waktu Acara</span>
         </button>
         <button
+          onClick={() => setActiveTab('moments')}
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+            activeTab === 'moments'
+              ? 'bg-navy-950 text-white shadow-xs font-bold'
+              : 'text-slate-600 hover:text-navy-900'
+          }`}
+        >
+          <ImageIcon className="w-3.5 h-3.5" />
+          <span>Semua Momen ({stats.moments})</span>
+        </button>
+        <button
           onClick={() => setActiveTab('google')}
           className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
             activeTab === 'google'
@@ -763,6 +832,96 @@ export function Admin({ setActivePage }) {
                 placeholder="Contoh: Grand Ballroom Hotel Mulia"
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-navy-600 focus:bg-white transition"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Hashtag Acara (Muncul di Hero)
+              </label>
+              <input
+                type="text"
+                value={weddingForm.hashtag || ''}
+                onChange={(e) => setWeddingForm({ ...weddingForm, hashtag: e.target.value })}
+                placeholder="#CecepMemeyWedding"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-navy-600 focus:bg-white transition"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Label Status Acara
+              </label>
+              <input
+                type="text"
+                value={weddingForm.eventStatus || ''}
+                onChange={(e) => setWeddingForm({ ...weddingForm, eventStatus: e.target.value })}
+                placeholder="Acara sedang berlangsung!"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:border-navy-600 focus:bg-white transition"
+              />
+            </div>
+
+            {/* Hero Background Image Upload */}
+            <div className="sm:col-span-2 p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-navy-950">
+                    Foto Background Halaman Utama (Hero)
+                  </label>
+                  <p className="text-[11px] text-slate-500">
+                    Disarankan foto portrait (9:16). Kosongkan untuk memakai background editorial default AI.
+                  </p>
+                </div>
+                {weddingForm.heroBgUrl && (
+                  <button
+                    type="button"
+                    onClick={handleResetHeroBg}
+                    className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 flex items-center gap-1 shrink-0"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Default AI</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div className="w-20 h-28 rounded-xl overflow-hidden bg-navy-950 border border-slate-300 shrink-0 shadow-sm">
+                  <img
+                    src={weddingForm.heroBgUrl || '/default-hero-bg.jpg'}
+                    alt="Preview Background"
+                    className="w-full h-full object-cover object-top"
+                  />
+                </div>
+                <div className="space-y-2 flex-1">
+                  <input
+                    ref={bgFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleHeroBgUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => bgFileInputRef.current?.click()}
+                    disabled={isUploadingBg}
+                    className="px-4 py-2 bg-navy-950 hover:bg-navy-900 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+                  >
+                    {isUploadingBg ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Mengunggah...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5 text-gold-400" />
+                        <span>Ganti Foto Background</span>
+                      </>
+                    )}
+                  </button>
+                  {bgUploadMsg && (
+                    <p className="text-[11px] text-emerald-700 font-medium">{bgUploadMsg}</p>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="sm:col-span-2">
@@ -1100,6 +1259,143 @@ export function Admin({ setActivePage }) {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB: SEMUA MOMEN (PUBLIK & PRIVAT) */}
+      {activeTab === 'moments' && (
+        <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="font-serif font-bold text-lg text-navy-950">
+                Semua Momen Masuk (Publik & Privat)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Hanya pemilik acara (Admin) yang bisa melihat seluruh momen berstatus <strong>Privat</strong> dari semua perangkat.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {[
+                { id: 'all', label: `Semua (${allMoments.length})` },
+                { id: 'public', label: `Publik (${allMoments.filter((m) => m.visibility !== 'private').length})` },
+                { id: 'private', label: `Privat (${allMoments.filter((m) => m.visibility === 'private').length})` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setMomentFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold transition ${
+                    momentFilter === f.id
+                      ? 'bg-navy-950 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(() => {
+            const list = allMoments.filter((m) => {
+              if (momentFilter === 'public') return m.visibility !== 'private';
+              if (momentFilter === 'private') return m.visibility === 'private';
+              return true;
+            });
+            if (list.length === 0) {
+              return (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  Belum ada momen di kategori ini.
+                </div>
+              );
+            }
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {list.map((m) => {
+                  const isVid = m.type === 'video' || m.type === 'boomerang';
+                  const downloadHref = m.driveFileId
+                    ? `https://drive.google.com/uc?export=download&id=${m.driveFileId}`
+                    : m.previewUrl;
+                  return (
+                    <div key={m.id} className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50 flex flex-col">
+                      <div className="relative aspect-[4/3] bg-navy-950 overflow-hidden">
+                        {isVid ? (
+                          <img
+                            src={m.thumbnailUrl || (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : '/default-hero-bg.jpg')}
+                            alt={m.uploaderName}
+                            className="w-full h-full object-cover opacity-85"
+                          />
+                        ) : (
+                          <img src={m.previewUrl} alt={m.uploaderName} className="w-full h-full object-contain bg-navy-950" />
+                        )}
+                        {isVid && (
+                          <a
+                            href={m.previewUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="absolute inset-0 flex items-center justify-center"
+                            title="Putar Video / Boomerang"
+                          >
+                            <span className="w-11 h-11 rounded-full bg-white/90 text-navy-950 flex items-center justify-center shadow-lg">
+                              <Play className="w-5 h-5 fill-navy-950 ml-0.5" />
+                            </span>
+                          </a>
+                        )}
+                        <div className="absolute top-2 left-2 flex gap-1">
+                          {m.visibility === 'private' ? (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center gap-1">
+                              <Lock className="w-2.5 h-2.5" /> Privat
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                              Publik
+                            </span>
+                          )}
+                          <span className="px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-semibold uppercase">
+                            {m.type}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-navy-950 truncate">{m.uploaderName}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              {new Date(m.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                          {m.caption && (
+                            <p className="text-xs text-slate-600 font-serif italic">&ldquo;{m.caption}&rdquo;</p>
+                          )}
+                          {(m.audioUrl || m.audioBlob) && (
+                            <AudioPlayer
+                              audioBlob={m.audioBlob}
+                              audioUrl={m.audioUrl}
+                              audioDuration={m.audioDuration || 15}
+                            />
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-[11px]">
+                          <span className="flex items-center gap-1 text-rose-600 font-semibold">
+                            <Heart className="w-3.5 h-3.5 fill-rose-500" /> {m.likes || 0}
+                          </span>
+                          <a
+                            href={downloadHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            download
+                            className="px-2.5 py-1 rounded-lg bg-navy-950 hover:bg-navy-900 text-white font-semibold flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" /> Unduh
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       )}
 

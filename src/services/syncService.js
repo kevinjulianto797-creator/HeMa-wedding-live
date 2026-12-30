@@ -3,15 +3,20 @@ import {
   markWishSynced,
   getPendingMoments,
   markMomentSynced,
+  updateMomentFields,
   mergeCloudMoments,
   mergeCloudWishes,
 } from './db';
-import { 
-  syncWishToGoogle, 
+import {
+  syncWishToGoogle,
   syncMediaToGoogle,
-  pullCloudData 
+  uploadVideoResumable,
+  completeResumableUpload,
+  pullCloudData,
 } from './googleSync';
 import { getWeddingSettings, saveWeddingSettings } from './weddingSettings';
+
+const RESUMABLE_THRESHOLD_BYTES = 12 * 1024 * 1024; // >= 12 MB uses Direct Google Drive Resumable Upload
 
 class SyncService {
   constructor() {
@@ -23,38 +28,34 @@ class SyncService {
       window.addEventListener('online', () => {
         this.isOnline = true;
         this.notifyListeners();
-        console.log('📡 [SyncService] Sinyal internet terhubung kembali! Memulai auto-sync...');
+        console.log('📡 [SyncService] Online kembali! Melanjutkan antrean upload...');
         this.syncAll();
       });
 
       window.addEventListener('offline', () => {
         this.isOnline = false;
         this.notifyListeners();
-        console.warn('⚠️ [SyncService] Sinyal offline! Mode penyimpanan lokal aktif.');
       });
 
-      // Jalankan auto-sync awal jika online untuk mengirim antrean yang tersimpan sebelumnya
+      // Auto-sync on launch so pending uploads resume automatically when user re-opens web
       if (this.isOnline) {
-        setTimeout(() => this.syncAll(), 2500);
+        setTimeout(() => this.syncAll(), 2000);
       }
 
       window.addEventListener('wedding-settings-updated', () => {
-        if (this.isOnline) this.syncAll();
+        if (this.isOnline) this.pullFromCloud();
       });
 
       window.addEventListener('wedding-url-webhook-detected', () => {
-        if (this.isOnline) {
-          console.log('🔗 [SyncService] Webhook URL terdeteksi dari link! Menarik data cloud sekarang...');
-          this.pullFromCloud();
-        }
+        if (this.isOnline) this.pullFromCloud();
       });
 
-      // Polling berkala setiap 5 detik untuk menarik foto & ucapan baru dari Google Sheets & Drive
+      // Realtime polling every 6 seconds
       setInterval(() => {
         if (this.isOnline && !this.isSyncing) {
           this.pullFromCloud();
         }
-      }, 5000);
+      }, 6000);
     }
   }
 
@@ -70,6 +71,16 @@ class SyncService {
     );
   }
 
+  emitProgress(momentId, progress, status = 'uploading', error = '') {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('wedding-upload-progress', {
+          detail: { momentId, progress, status, error },
+        })
+      );
+    }
+  }
+
   async getPendingCount() {
     try {
       const [wishes, moments] = await Promise.all([
@@ -81,10 +92,44 @@ class SyncService {
         moments: moments.length,
         total: wishes.length + moments.length,
       };
-    } catch (e) {
-      console.error('Error getting pending count:', e);
+    } catch {
       return { wishes: 0, moments: 0, total: 0 };
     }
+  }
+
+  async syncMoment(item) {
+    const fileSize = item.fileBlob?.size || item.fileSize || 0;
+    const isLargeVideo = item.type === 'video' && item.fileBlob instanceof Blob && fileSize >= RESUMABLE_THRESHOLD_BYTES;
+
+    if (isLargeVideo) {
+      await updateMomentFields(item.id, { uploadStatus: 'uploading' });
+      this.emitProgress(item.id, item.uploadProgress || 2, 'uploading');
+
+      const { fileId } = await uploadVideoResumable(item, {
+        onProgress: (pct) => {
+          this.emitProgress(item.id, pct, 'uploading');
+        },
+        onSessionUpdate: async (sessionPatch) => {
+          await updateMomentFields(item.id, sessionPatch);
+        },
+      });
+
+      const done = await completeResumableUpload(item, fileId);
+      await markMomentSynced(item.id, {
+        clearBlob: true,
+        driveUrl: done.driveUrl,
+        driveFileId: fileId,
+      });
+      this.emitProgress(item.id, 100, 'synced');
+      return;
+    }
+
+    // Standard Base64 upload (framed photo / boomerang / small video < 12MB)
+    await updateMomentFields(item.id, { uploadStatus: 'uploading' });
+    this.emitProgress(item.id, 30, 'uploading');
+    await syncMediaToGoogle(item);
+    await markMomentSynced(item.id, { clearBlob: item.type === 'video' });
+    this.emitProgress(item.id, 100, 'synced');
   }
 
   async syncAll() {
@@ -94,11 +139,10 @@ class SyncService {
     this.notifyListeners();
 
     try {
-      // 1. Sync pending wishes (text & voice note) to Cloud/Google Sheets & Drive
+      // 1. Legacy standalone wishes
       const pendingWishes = await getPendingWishes();
       for (const item of pendingWishes) {
         try {
-          console.log(`[SyncService] Mengirim antrean ucapan: ${item.senderName}`);
           await syncWishToGoogle(item);
           await markWishSynced(item.id);
         } catch (errWish) {
@@ -106,19 +150,18 @@ class SyncService {
         }
       }
 
-      // 2. Sync pending moments (photos/videos) to Google Drive & Sheets
+      // 2. Pending moments (framed photos, boomerang, & resumable videos)
       const pendingMoments = await getPendingMoments();
       for (const item of pendingMoments) {
         try {
-          console.log(`[SyncService] Mengirim antrean foto/video: ${item.caption}`);
-          await syncMediaToGoogle(item);
-          await markMomentSynced(item.id);
+          await this.syncMoment(item);
         } catch (errMedia) {
-          console.warn('Gagal sync media:', errMedia);
+          console.warn('Gagal sync media, akan dicoba lagi otomatis:', errMedia);
+          await updateMomentFields(item.id, { uploadStatus: 'pending' });
+          this.emitProgress(item.id, item.uploadProgress || 0, 'pending', errMedia?.message || 'Menunggu sinyal stabil');
         }
       }
 
-      console.log('✅ [SyncService] Seluruh data antrean selesai diproses!');
       await this.pullFromCloud();
       window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
     } catch (error) {
@@ -129,7 +172,6 @@ class SyncService {
     }
   }
 
-  // 3. Tarik data terbaru dari Cloud (Google Sheets & Drive) agar foto & ucapan langsung sinkron
   async pullFromCloud() {
     try {
       const cloudData = await pullCloudData();
@@ -137,39 +179,35 @@ class SyncService {
 
       let hasNewData = false;
 
-      // A. Sinkronisasi Pengaturan Acara (Nama Pengantin, Tanggal, Tempat, dll.)
       if (cloudData.settings && typeof cloudData.settings === 'object') {
         const local = getWeddingSettings();
+        const cs = cloudData.settings;
         if (
-          cloudData.settings.groomName &&
-          (cloudData.settings.groomName !== local.groomName ||
-           cloudData.settings.brideName !== local.brideName ||
-           cloudData.settings.weddingDateFormatted !== local.weddingDateFormatted ||
-           cloudData.settings.venueName !== local.venueName)
+          cs.groomName &&
+          (cs.groomName !== local.groomName ||
+            cs.brideName !== local.brideName ||
+            cs.weddingDateFormatted !== local.weddingDateFormatted ||
+            cs.venueName !== local.venueName ||
+            (cs.hashtag || '') !== (local.hashtag || '') ||
+            (cs.eventStatus || '') !== (local.eventStatus || '') ||
+            (cs.heroBgUrl || '') !== (local.heroBgUrl || ''))
         ) {
-          saveWeddingSettings({
-            ...local,
-            ...cloudData.settings,
-          });
+          saveWeddingSettings({ ...local, ...cs });
           hasNewData = true;
-          console.log('💍 [SyncService] Pengaturan acara diperbarui dari Google Spreadsheet!');
         }
       }
 
-      // B. Sinkronisasi Galeri Foto & Video
       if (Array.isArray(cloudData.moments)) {
         const addedMoments = await mergeCloudMoments(cloudData.moments);
-        if (addedMoments > 0) hasNewData = true;
+        if (addedMoments >= 0) hasNewData = true;
       }
 
-      // C. Sinkronisasi Ucapan Doa & Voice Notes
       if (Array.isArray(cloudData.wishes)) {
         const addedWishes = await mergeCloudWishes(cloudData.wishes);
         if (addedWishes > 0) hasNewData = true;
       }
 
       if (hasNewData) {
-        console.log('🔄 [SyncService] Data baru dari Google Sheets & Drive berhasil diterima!');
         window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
       }
     } catch (e) {
