@@ -240,9 +240,26 @@ export async function pullCloudData() {
 // 6. Test Koneksi Webhook Google Spreadsheet
 export async function testGoogleConnection(url) {
   const settings = getGoogleSettings();
-  const targetUrl = url || settings.sheetsWebhookUrl;
+  const targetUrl = (url || settings.sheetsWebhookUrl || '').trim();
   if (!targetUrl || !targetUrl.startsWith('http')) {
     throw new Error('URL Webhook Google Apps Script belum diisi.');
+  }
+  if (!targetUrl.includes('/exec')) {
+    throw new Error('URL harus berupa Web App URL yang berakhiran "/exec" (bukan link Library atau editor Apps Script).');
+  }
+
+  let pingOk = false;
+  try {
+    const sep = targetUrl.includes('?') ? '&' : '?';
+    const pingRes = await fetch(`${targetUrl}${sep}action=PING`, { method: 'GET' });
+    if (pingRes.ok) {
+      const pingJson = await pingRes.json().catch(() => null);
+      if (pingJson && pingJson.status === 'success') {
+        pingOk = true;
+      }
+    }
+  } catch (err) {
+    console.warn('PING check warning, proceeding with POST test:', err);
   }
 
   const payload = {
@@ -258,7 +275,7 @@ export async function testGoogleConnection(url) {
   });
 
   addAuditLog('TEST', 'Tes pengiriman baris ke Google Sheets berhasil dikirim!');
-  return { success: true };
+  return { success: true, pingOk };
 }
 
 // 7. Sync Guest to Google Sheet (Daftar_Undangan)

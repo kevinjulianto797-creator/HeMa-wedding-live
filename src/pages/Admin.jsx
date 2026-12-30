@@ -507,8 +507,15 @@ export function Admin({ setActivePage }) {
     e.preventDefault();
     setIsSavingGoogle(true);
     try {
-      saveGoogleSettings(googleForm);
-      await syncEventSettingsToGoogle(weddingForm);
+      const cleanedForm = {
+        ...googleForm,
+        sheetsWebhookUrl: (googleForm.sheetsWebhookUrl || '').trim(),
+      };
+      setGoogleForm(cleanedForm);
+      saveGoogleSettings(cleanedForm);
+      if (cleanedForm.sheetsWebhookUrl && cleanedForm.sheetsWebhookUrl.startsWith('http')) {
+        await syncEventSettingsToGoogle(weddingForm);
+      }
       setGoogleSaveSuccess(true);
       setTimeout(() => setGoogleSaveSuccess(false), 3000);
     } catch (err) {
@@ -557,7 +564,8 @@ export function Admin({ setActivePage }) {
   };
 
   const handleTestGoogleConnection = async () => {
-    if (!googleForm.sheetsWebhookUrl || !googleForm.sheetsWebhookUrl.startsWith('http')) {
+    const cleanUrl = (googleForm.sheetsWebhookUrl || '').trim();
+    if (!cleanUrl || !cleanUrl.startsWith('http')) {
       setGoogleTestStatus({
         type: 'error',
         message: 'Masukkan URL Webhook Google Apps Script terlebih dahulu!'
@@ -565,14 +573,26 @@ export function Admin({ setActivePage }) {
       return;
     }
 
+    if (!cleanUrl.includes('/exec')) {
+      setGoogleTestStatus({
+        type: 'error',
+        message: 'URL tidak valid! Pastikan menggunakan URL Web App yang berakhiran "/exec" (Deploy > New Deployment > Web App / Aplikasi Web), bukan link Library.'
+      });
+      return;
+    }
+
     setTestingGoogle(true);
     setGoogleTestStatus(null);
     try {
-      saveGoogleSettings(googleForm);
-      await testGoogleConnection(googleForm.sheetsWebhookUrl);
+      const cleanedForm = { ...googleForm, sheetsWebhookUrl: cleanUrl };
+      setGoogleForm(cleanedForm);
+      saveGoogleSettings(cleanedForm);
+      const res = await testGoogleConnection(cleanUrl);
       setGoogleTestStatus({
         type: 'success',
-        message: '✅ Sinyal uji coba berhasil dikirim! Silakan buka Google Spreadsheet Anda, cek tab "Checkin_Kehadiran" untuk memastikan ada baris bertuliskan "TEST_CONNECTION".'
+        message: res.pingOk
+          ? '✅ Web App aktif & sinyal uji coba berhasil dikirim! Cek tab "Kehadiran" di Google Spreadsheet Anda untuk baris bertuliskan "TES KONEKSI BERHASIL".'
+          : '✅ Sinyal uji coba berhasil dikirim! Buka Google Spreadsheet Anda dan cek tab "Kehadiran" untuk memastikan muncul baris bertuliskan "TES KONEKSI BERHASIL".'
       });
     } catch (err) {
       setGoogleTestStatus({
@@ -1557,7 +1577,8 @@ export function Admin({ setActivePage }) {
                   Deploy / Terapkan sebagai Web App
                 </span>
                 <p className="text-slate-600 text-[11px] leading-relaxed">
-                  Klik tombol biru <b>Terapkan (Deploy)</b> &rarr; <b>Kelola Penerapan (Manage Deployments)</b> &rarr; klik ikon pensil Edit &rarr; pilih <b>Versi Baru (New Version)</b>.<br/>
+                  Klik tombol biru <b>Terapkan (Deploy)</b> &rarr; <b>Penerapan Baru (New Deployment)</b> &rarr; pilih jenis <b>Aplikasi Web (Web App)</b> (<i>bukan Library/Pustaka</i>).<br/>
+                  Jika sebelumnya sudah punya Web App, pilih <b>Kelola Penerapan</b> &rarr; ikon pensil &rarr; <b>Versi Baru</b>.<br/>
                   Pastikan <i>Akses (Who has access)</i>: <b>Siapa Saja (Anyone)</b>.
                 </p>
               </div>
