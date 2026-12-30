@@ -44,6 +44,7 @@ export function MomentMedia({ item, mode = 'card', className = '' }) {
     return (
       <img
         src={resolvedSrc || thumb || '/default-hero-bg.jpg'}
+        referrerPolicy="no-referrer"
         alt={item.caption || item.uploaderName}
         className={className}
         loading={mode === 'card' ? 'lazy' : 'eager'}
@@ -87,6 +88,7 @@ export function MomentMedia({ item, mode = 'card', className = '' }) {
     <>
       <img
         src={thumb || '/default-hero-bg.jpg'}
+        referrerPolicy="no-referrer"
         alt={item.caption || item.uploaderName}
         className={className}
         loading="lazy"

@@ -82,9 +82,18 @@ export function Admin({ setActivePage }) {
     if (isAuthenticated) {
       loadData();
       const handleSync = () => loadData();
+      const handleSettingsSync = (e) => {
+        const latest = e?.detail || getWeddingSettings();
+        setWeddingForm((prev) => ({
+          ...prev,
+          heroBgUrl: latest.heroBgUrl || prev.heroBgUrl || '',
+        }));
+      };
       window.addEventListener('wedding-sync-completed', handleSync);
+      window.addEventListener('wedding-settings-updated', handleSettingsSync);
       return () => {
         window.removeEventListener('wedding-sync-completed', handleSync);
+        window.removeEventListener('wedding-settings-updated', handleSettingsSync);
       };
     }
   }, [isAuthenticated]);
@@ -121,7 +130,11 @@ export function Admin({ setActivePage }) {
       const gSettings = getGoogleSettings();
       if (gSettings.sheetsWebhookUrl && gSettings.sheetsWebhookUrl.startsWith('http')) {
         const resBlob = await (await fetch(compressedDataUrl)).blob();
-        await uploadHeroBgToGoogle(new File([resBlob], 'hero-bg.jpg', { type: 'image/jpeg' }));
+        const uploadRes = await uploadHeroBgToGoogle(new File([resBlob], 'hero-bg.jpg', { type: 'image/jpeg' }));
+        if (uploadRes.heroBgUrl) {
+          const synced = saveWeddingSettings({ ...updated, heroBgUrl: uploadRes.heroBgUrl });
+          setWeddingForm(synced);
+        }
         setBgUploadMsg('✅ Background berhasil diunggah ke Google Drive & disinkronkan!');
       } else {
         setBgUploadMsg('✅ Background tersimpan lokal. Hubungkan URL Apps Script agar ikut tampil di HP tamu.');
@@ -411,19 +424,20 @@ export function Admin({ setActivePage }) {
       return;
     }
 
-    const groom = (weddingForm.groomName || 'Cecep').trim();
-    const bride = (weddingForm.brideName || 'Memey').trim();
+    const latest = { ...getWeddingSettings(), ...weddingForm };
+    const groom = (latest.groomName || 'Cecep').trim();
+    const bride = (latest.brideName || 'Memey').trim();
     const coupleTitle = `${groom} & ${bride}`;
-    const initials = (weddingForm.initials || `${groom[0] || 'C'}${bride[0] || 'M'}`).toUpperCase();
-    const dateText = weddingForm.weddingDateFormatted || 'Hari Bahagia';
-    const venueText = weddingForm.venueName || 'Lokasi Acara';
-    const hashtag = weddingForm.hashtag || `#${groom.replace(/\s+/g, '')}${bride.replace(/\s+/g, '')}Wedding`;
-    const cleanUrl = getCleanCoupleUrl(weddingForm);
+    const initials = (latest.initials || `${groom[0] || 'C'}${bride[0] || 'M'}`).toUpperCase();
+    const dateText = latest.weddingDateFormatted || 'Hari Bahagia';
+    const venueText = latest.venueName || 'Lokasi Acara';
+    const hashtag = latest.hashtag || `#${groom.replace(/\s+/g, '')}${bride.replace(/\s+/g, '')}Wedding`;
+    const cleanUrl = getCleanCoupleUrl(latest);
     const displayUrl = cleanUrl.replace(/^https?:\/\//, '');
-    const shareUrl = getShareableWeddingUrl(weddingForm);
-    const bgUrl = weddingForm.heroBgUrl
-      ? weddingForm.heroBgUrl
-      : `${window.location.origin}/default-hero-bg.jpg`;
+    const shareUrl = getShareableWeddingUrl(latest);
+    const uploadedBg = (latest.heroBgUrl || getWeddingSettings().heroBgUrl || '').trim();
+    const fallbackBg = `${window.location.origin}/default-hero-bg.jpg`;
+    const bgUrl = uploadedBg || fallbackBg;
 
     // Generate razor-sharp 1200px QR Code for crisp 28cm x 28cm banner print
     let hiResQr = shareQrDataUrl;
@@ -779,7 +793,7 @@ export function Admin({ setActivePage }) {
           <div class="preview-shell">
             <div class="banner">
               <div class="photo-zone">
-                <img src="${bgUrl}" class="bg-photo" alt="" />
+                <img src="${bgUrl}" referrerpolicy="no-referrer" class="bg-photo" alt="" onerror="this.onerror=null;this.src='${fallbackBg}';" />
                 <div class="photo-fade"></div>
               </div>
               <div class="outer-frame"></div>
@@ -1322,6 +1336,7 @@ export function Admin({ setActivePage }) {
                 <div className="w-20 h-28 rounded-xl overflow-hidden bg-navy-950 border border-slate-300 shrink-0 shadow-sm">
                   <img
                     src={weddingForm.heroBgUrl || '/default-hero-bg.jpg'}
+                    referrerPolicy="no-referrer"
                     alt="Preview Background"
                     className="w-full h-full object-cover object-top"
                   />

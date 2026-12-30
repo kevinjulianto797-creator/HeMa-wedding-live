@@ -316,6 +316,7 @@ export function LandingGallery({ setActivePage }) {
       <section className="relative w-full min-h-[92dvh] flex flex-col justify-between overflow-hidden">
         <img
           src={heroBg}
+          referrerPolicy="no-referrer"
           alt={coupleTitle}
           className="absolute inset-0 w-full h-full object-cover object-top"
           onError={(e) => {

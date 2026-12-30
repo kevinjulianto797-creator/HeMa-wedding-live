@@ -434,15 +434,20 @@ export async function uploadHeroBgToGoogle(file) {
     mimeType: file.type || 'image/jpeg',
   };
 
-  await fetch(settings.sheetsWebhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    mode: 'no-cors',
-  });
+  const res = await fetchWithTimeout(
+    settings.sheetsWebhookUrl,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    },
+    UPLOAD_TIMEOUT_MS,
+    'upload foto background'
+  );
+  const json = await parseAppsScriptPostResponse(res);
 
   addAuditLog('SETTINGS', 'Foto background hero diunggah ke Google Drive.');
-  return { success: true };
+  return { success: true, heroBgUrl: json.heroBgUrl || '' };
 }
 
 // Helper: Audit Log
