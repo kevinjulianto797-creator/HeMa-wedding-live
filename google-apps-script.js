@@ -1,27 +1,27 @@
 /**
  * ============================================================================
  * GOOGLE APPS SCRIPT: AUTO-SETUP DATABASE & GOOGLE DRIVE INTEGRATION
- * PROYEK: HeMa Wedding Live Moments
+ * PROYEK: HeMa Wedding Live Moments (Fokus Berbagi Momen & Doa Restu)
  * ============================================================================
  * 
  * FITUR:
- * 1. Setup Database Otomatis: Membuat 4 Sheet rapi dengan styling header
- *    (Daftar_Undangan, Kehadiran, Ucapan_Doa, Galeri_Media).
- * 2. Setup Google Drive Otomatis: Membuat folder utama "HeMa Wedding Moments"
- *    beserta 3 subfolder terpisah (Foto_Fotografer, Momen_Tamu, Voice_Notes).
+ * 1. Setup Database Otomatis: Membuat 3 Sheet rapi dengan styling header
+ *    (Ucapan_Doa, Galeri_Media, Pengaturan_Acara).
+ * 2. Setup Google Drive Otomatis: Membuat folder utama "HeMa Wedding Live - Master Media"
+ *    beserta 3 subfolder terpisah (01_Foto_Fotografer, 02_Momen_Tamu, 03_Voice_Notes_Audio).
  * 3. Auto File Upload: Otomatis menyimpan file foto, video, dan rekaman audio
- *    voice note tamu/fotografer langsung ke Google Drive dan mencatat link-nya.
+ *    voice note langsung ke Google Drive dan mencatat link-nya di Spreadsheet.
  * 
  * CARA PAKAI:
  * 1. Buat Google Spreadsheet baru di Google Drive Anda.
  * 2. Klik menu: Ekstensi > Apps Script.
  * 3. Hapus semua isi file Code.gs, lalu paste seluruh script ini.
  * 4. Simpan (Ctrl + S), lalu reload Google Spreadsheet Anda.
- * 5. Akan muncul menu baru di atas: "💍 HeMa Wedding" > klik "⚙️ Setup Database & Drive Otomatis".
+ * 5. Akan muncul menu baru di atas: "💍 HeMa Wedding" > klik "⚙️ Setup Database & Folder Drive Otomatis".
  * 6. Klik "Terapkan (Deploy)" > "Penerapan Baru (New Deployment)" > Aplikasi Web (Web App):
  *    - Jalankan sebagai: "Saya" (Akun Google Anda)
  *    - Siapa saja yang memiliki akses: "Siapa saja" (Anyone)
- * 7. Salin URL Webhook dan masukkan ke Panel Admin aplikasi.
+ * 7. Salin URL Web App (berakhiran /exec) dan masukkan ke Panel Admin aplikasi.
  */
 
 // 1. Menu Otomatis di Google Sheets
@@ -67,16 +67,8 @@ function setupDatabase() {
     props.setProperty("VOICE_FOLDER_ID", voiceFolder.getId());
 
     // --- B. SETUP SHEETS DENGAN STYLING NAVY & GOLD ---
-    
-    // 1. Sheet: Kehadiran (Check-in Realtime)
-    var sheetHadir = getOrCreateSheet(ss, "Kehadiran");
-    if (sheetHadir.getLastRow() === 0) {
-      var hadirHeaders = [["Timestamp", "ID Tamu", "Nama Tamu", "Kategori", "Pax", "Meja", "Metode Checkin"]];
-      sheetHadir.getRange(1, 1, 1, hadirHeaders[0].length).setValues(hadirHeaders);
-      formatSheetHeader(sheetHadir, hadirHeaders[0].length);
-    }
 
-    // 2. Sheet: Ucapan_Doa (Teks & Voice Note)
+    // 1. Sheet: Ucapan_Doa (Teks & Voice Note)
     var sheetUcapan = getOrCreateSheet(ss, "Ucapan_Doa");
     if (sheetUcapan.getLastRow() === 0) {
       var ucapanHeaders = [["Timestamp", "Nama Pengirim", "Hubungan", "Tipe", "Durasi VN (detik)", "Pesan Doa / Transkrip", "Link File Audio di Drive"]];
@@ -84,7 +76,7 @@ function setupDatabase() {
       formatSheetHeader(sheetUcapan, ucapanHeaders[0].length);
     }
 
-    // 3. Sheet: Galeri_Media (Foto & Video Fotografer & Tamu)
+    // 2. Sheet: Galeri_Media (Foto & Video Fotografer & Tamu)
     var sheetMedia = getOrCreateSheet(ss, "Galeri_Media");
     if (sheetMedia.getLastRow() === 0) {
       var mediaHeaders = [["Timestamp", "Nama Pengunggah", "Peran (Role)", "Kategori Momen", "Caption / Cerita", "Tipe Media", "Link File di Google Drive"]];
@@ -92,15 +84,7 @@ function setupDatabase() {
       formatSheetHeader(sheetMedia, mediaHeaders[0].length);
     }
 
-    // 4. Sheet: Daftar_Undangan (Master Tamu)
-    var sheetUndangan = getOrCreateSheet(ss, "Daftar_Undangan");
-    if (sheetUndangan.getLastRow() === 0) {
-      var undanganHeaders = [["ID Tamu", "Nama Tamu", "Kategori", "Pax", "Meja", "Token QR", "Status Hadir", "Jam Kehadiran"]];
-      sheetUndangan.getRange(1, 1, 1, undanganHeaders[0].length).setValues(undanganHeaders);
-      formatSheetHeader(sheetUndangan, undanganHeaders[0].length);
-    }
-
-    // 5. Sheet: Pengaturan_Acara (Informasi Mempelai & Acara)
+    // 3. Sheet: Pengaturan_Acara (Informasi Mempelai & Acara)
     var sheetPengaturan = getOrCreateSheet(ss, "Pengaturan_Acara");
     if (sheetPengaturan.getLastRow() === 0) {
       var settingHeaders = [["Key", "Value"]];
@@ -115,7 +99,7 @@ function setupDatabase() {
         ["venueAddress", "Jl. Asia Afrika Senayan, Gelora, Jakarta Pusat"],
         ["akadTime", "08:00 - 10:00 WIB"],
         ["receptionTime", "11:00 - 14:00 WIB"],
-        ["welcomeMessage", "Selamat datang di Buku Tamu Digital & Live Momen Pernikahan kami."]
+        ["welcomeMessage", "Bagikan momen terbaik dan doa restu terbaik Anda untuk hari bahagia kami."]
       ];
       sheetPengaturan.getRange(1, 1, 1, 2).setValues(settingHeaders);
       formatSheetHeader(sheetPengaturan, 2);
@@ -131,11 +115,15 @@ function setupDatabase() {
     ui.alert(
       "Setup Berhasil!",
       "Database Google Sheets dan Folder Google Drive telah dibuat secara otomatis!\n\n" +
+      "Sheet Database:\n" +
+      "• Galeri_Media\n" +
+      "• Ucapan_Doa\n" +
+      "• Pengaturan_Acara\n\n" +
       "📁 Folder Utama: " + rootFolderName + "\n" +
       "├── 01_Foto_Fotografer\n" +
       "├── 02_Momen_Tamu\n" +
       "└── 03_Voice_Notes_Audio\n\n" +
-      "Sekarang silakan klik tombol Terapkan (Deploy) > Penerapan Baru > Aplikasi Web untuk mendapatkan Webhook URL.",
+      "Sekarang silakan klik tombol Terapkan (Deploy) > Penerapan Baru > Aplikasi Web untuk mendapatkan Webhook URL (/exec).",
       ui.ButtonSet.OK
     );
 
@@ -160,42 +148,17 @@ function doPost(e) {
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    // 0. ACTION: TEST KONEKSI
+    // 0. ACTION: TEST KONEKSI (tanpa mengotori data spreadsheet)
     if (data.action === "TEST_CONNECTION") {
-      var sheetHadirTest = getOrCreateSheetWithHeaders(ss, "Kehadiran", [["Timestamp", "ID Tamu", "Nama Tamu", "Kategori", "Pax", "Meja", "Metode Checkin"]]);
-      sheetHadirTest.appendRow([
-        new Date(),
-        "TEST",
-        "TES KONEKSI BERHASIL: Sistem terhubung ke Google Sheets!",
-        "Tes Otomatis",
-        1,
-        "-",
-        "Admin Web Test"
-      ]);
-      return sendJsonResponse({ status: "success", message: "Koneksi berhasil dan baris tes tercatat di Spreadsheet!" });
+      return sendJsonResponse({
+        status: "success",
+        type: "test",
+        spreadsheetName: ss.getName(),
+        message: "Koneksi berhasil! Web App terhubung ke Spreadsheet: " + ss.getName()
+      });
     }
 
-    // A. ACTION: CHECK-IN TAMU
-    if (data.action === "CHECK_IN") {
-      var sheetHadir = getOrCreateSheetWithHeaders(ss, "Kehadiran", [["Timestamp", "ID Tamu", "Nama Tamu", "Kategori", "Pax", "Meja", "Metode Checkin"]]);
-
-      sheetHadir.appendRow([
-        new Date(data.timestamp || new Date()),
-        data.guestId || "-",
-        data.guestName || "Tamu Undangan",
-        data.category || "Tamu Undangan",
-        data.pax || 1,
-        data.table || "-",
-        data.checkedInBy || "Scanner Barcode"
-      ]);
-
-      // Update status di sheet Daftar_Undangan jika ada
-      updateGuestStatusInMaster(ss, data.guestId, data.guestName);
-
-      return sendJsonResponse({ status: "success", type: "checkin" });
-    }
-
-    // B. ACTION: UCAPAN DOA & VOICE NOTE
+    // A. ACTION: UCAPAN DOA & VOICE NOTE
     if (data.action === "NEW_WISH") {
       var sheetUcapan = getOrCreateSheetWithHeaders(ss, "Ucapan_Doa", [["Timestamp", "Nama Pengirim", "Hubungan", "Tipe", "Durasi VN (detik)", "Pesan Doa / Transkrip", "Link File Audio di Drive"]]);
 
@@ -223,7 +186,7 @@ function doPost(e) {
 
       sheetUcapan.appendRow([
         new Date(data.timestamp || new Date()),
-        data.senderName || "Tamu Undangan",
+        data.senderName || "Anonim",
         data.relationship || "Teman",
         data.type === "voice" ? "Voice Note (Audio)" : "Pesan Teks",
         data.audioDuration || 0,
@@ -234,7 +197,7 @@ function doPost(e) {
       return sendJsonResponse({ status: "success", type: "wish", driveUrl: driveAudioUrl });
     }
 
-    // C. ACTION: UPLOAD FOTO / VIDEO MEDIA (Fotografer atau Tamu)
+    // B. ACTION: UPLOAD FOTO / VIDEO MEDIA (Fotografer atau Tamu)
     if (data.action === "UPLOAD_MEDIA") {
       var sheetMedia = getOrCreateSheetWithHeaders(ss, "Galeri_Media", [["Timestamp", "Nama Pengunggah", "Peran (Role)", "Kategori Momen", "Caption / Cerita", "Tipe Media", "Link File di Google Drive"]]);
 
@@ -247,7 +210,7 @@ function doPost(e) {
           var mime = data.mimeType || "image/jpeg";
           var isVideo = mime.indexOf("video") >= 0 || data.type === "video";
           var ext = isVideo ? ".mp4" : ".jpg";
-          var mediaFileName = (data.uploaderRole === "photographer" ? "OFFICIAL_" : "GUEST_") +
+          var mediaFileName = (data.uploaderRole === "photographer" ? "OFFICIAL_" : "MOMEN_") +
             sanitizeName(data.uploaderName) + "_" + Date.now() + ext;
 
           var decodedMedia = Utilities.base64Decode(data.fileBase64);
@@ -270,7 +233,7 @@ function doPost(e) {
 
       sheetMedia.appendRow([
         new Date(data.timestamp || new Date()),
-        data.uploaderName || "Tamu Undangan",
+        data.uploaderName || "Anonim",
         data.uploaderRole || "guest",
         data.category || "Momen Bahagia",
         data.caption || "",
@@ -286,102 +249,7 @@ function doPost(e) {
       });
     }
 
-    // D. ACTION: TAMBAH TAMU / DAFTAR TAMU BARU (ADD_GUEST)
-    if (data.action === "ADD_GUEST") {
-      var sheetUndangan = getOrCreateSheetWithHeaders(ss, "Daftar_Undangan", [
-        ["ID Tamu", "Nama Tamu", "Kategori", "Pax", "Meja", "Token QR", "Status Hadir", "Jam Kehadiran"]
-      ]);
-
-      sheetUndangan.appendRow([
-        data.id || ("GUEST-" + Date.now()),
-        data.name || "Tamu Undangan",
-        data.category || "Tamu Undangan",
-        Number(data.pax || 1),
-        data.table || "Meja Reguler",
-        data.qrToken || "-",
-        data.checkedIn ? "Hadir" : "Belum Hadir",
-        data.checkedInAt || "-"
-      ]);
-
-      return sendJsonResponse({ status: "success", type: "guest_added", id: data.id });
-    }
-
-    // E. ACTION: SYNC MASSAL DAFTAR TAMU (SYNC_ALL_GUESTS)
-    if (data.action === "SYNC_ALL_GUESTS") {
-      var sheetUndangan = getOrCreateSheetWithHeaders(ss, "Daftar_Undangan", [
-        ["ID Tamu", "Nama Tamu", "Kategori", "Pax", "Meja", "Token QR", "Status Hadir", "Jam Kehadiran"]
-      ]);
-
-      var guestsArray = data.guests || [];
-      var addedCount = 0;
-
-      if (Array.isArray(guestsArray) && guestsArray.length > 0) {
-        var existingData = sheetUndangan.getDataRange().getValues();
-        var existingIds = {};
-        for (var i = 1; i < existingData.length; i++) {
-          if (existingData[i][0]) existingIds[String(existingData[i][0])] = true;
-          if (existingData[i][1]) existingIds[String(existingData[i][1]).toLowerCase().trim()] = true;
-        }
-
-        var rowsToAdd = [];
-        for (var g = 0; g < guestsArray.length; g++) {
-          var item = guestsArray[g];
-          var itemId = String(item.id || "");
-          var itemName = String(item.name || "").toLowerCase().trim();
-          if (!existingIds[itemId] && !existingIds[itemName]) {
-            rowsToAdd.push([
-              item.id || ("GUEST-" + Date.now() + "_" + g),
-              item.name || "Tamu Undangan",
-              item.category || "Tamu Undangan",
-              Number(item.pax || 1),
-              item.table || "Meja Reguler",
-              item.qrToken || "-",
-              item.checkedIn ? "Hadir" : "Belum Hadir",
-              item.checkedInAt || "-"
-            ]);
-            existingIds[itemId] = true;
-            existingIds[itemName] = true;
-          }
-        }
-
-        if (rowsToAdd.length > 0) {
-          var startRow = sheetUndangan.getLastRow() + 1;
-          sheetUndangan.getRange(startRow, 1, rowsToAdd.length, rowsToAdd[0].length).setValues(rowsToAdd);
-          addedCount = rowsToAdd.length;
-        }
-      }
-
-      return sendJsonResponse({ status: "success", type: "guests_synced", added: addedCount });
-    }
-
-    // F. ACTION: HAPUS SATU TAMU (DELETE_GUEST)
-    if (data.action === "DELETE_GUEST") {
-      var sheetUndangan = ss.getSheetByName("Daftar_Undangan");
-      var deleted = false;
-      if (sheetUndangan && sheetUndangan.getLastRow() > 1) {
-        var dataRange = sheetUndangan.getRange(2, 1, sheetUndangan.getLastRow() - 1, 8).getValues();
-        for (var d = dataRange.length - 1; d >= 0; d--) {
-          var rowId = String(dataRange[d][0]);
-          var rowName = String(dataRange[d][1]).trim().toLowerCase();
-          if ((data.id && rowId === String(data.id)) || (data.name && rowName === String(data.name).trim().toLowerCase())) {
-            sheetUndangan.deleteRow(d + 2);
-            deleted = true;
-          }
-        }
-      }
-      return sendJsonResponse({ status: "success", type: "guest_deleted", id: data.id, deleted: deleted });
-    }
-
-    // G. ACTION: KOSONGKAN SELURUH DAFTAR TAMU (CLEAR_ALL_GUESTS)
-    if (data.action === "CLEAR_ALL_GUESTS") {
-      var sheetUndangan = ss.getSheetByName("Daftar_Undangan");
-      if (sheetUndangan && sheetUndangan.getLastRow() > 1) {
-        sheetUndangan.deleteRows(2, sheetUndangan.getLastRow() - 1);
-      }
-      return sendJsonResponse({ status: "success", type: "guests_cleared" });
-    }
-
-    // H. ACTION: SIMPAN PENGATURAN ACARA (Informasi Mempelai, Tanggal, Tempat, dll.)
+    // C. ACTION: SIMPAN PENGATURAN ACARA (Informasi Mempelai, Tanggal, Tempat, dll.)
     if (data.action === "SAVE_EVENT_SETTINGS" && data.settings) {
       var sheetPengaturan = getOrCreateSheet(ss, "Pengaturan_Acara");
       sheetPengaturan.clear();
@@ -414,14 +282,18 @@ function doPost(e) {
   }
 }
 
-// 4. Webhook Reader (doGet) untuk Sinkronisasi 2-Arah ke Laptop, Proyektor, & HP Tamu
+// 4. Webhook Reader (doGet) untuk Sinkronisasi 2-Arah ke Laptop, Proyektor, & HP
 function doGet(e) {
   try {
     var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "GET_ALL";
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
     if (action === "PING") {
-      return sendJsonResponse({ status: "success", message: "Webhook HeMa Wedding Live Aktif!" });
+      return sendJsonResponse({
+        status: "success",
+        spreadsheetName: ss.getName(),
+        message: "Webhook HeMa Wedding Live Aktif!"
+      });
     }
 
     // A. Ambil Galeri Foto & Video
@@ -451,7 +323,7 @@ function doGet(e) {
           moments.push({
             id: "m_cloud_" + i + "_" + new Date(row[0]).getTime(),
             timestamp: new Date(row[0]).toISOString(),
-            uploaderName: row[1] || "Tamu Undangan",
+            uploaderName: row[1] || "Anonim",
             uploaderRole: row[2] || "guest",
             category: row[3] || "Momen Bahagia",
             caption: row[4] || "",
@@ -495,7 +367,7 @@ function doGet(e) {
           wishes.push({
             id: "w_cloud_" + j + "_" + new Date(uRow[0]).getTime(),
             timestamp: new Date(uRow[0]).toISOString(),
-            senderName: uRow[1] || "Tamu Undangan",
+            senderName: uRow[1] || "Anonim",
             relationship: uRow[2] || "Teman",
             type: (uRow[3] && String(uRow[3]).indexOf("Voice") >= 0) ? "voice" : "text",
             audioDuration: Number(uRow[4] || 0),
@@ -507,52 +379,7 @@ function doGet(e) {
       }
     }
 
-    // C. Ambil Data Kehadiran Check-In
-    var sheetHadir = ss.getSheetByName("Kehadiran");
-    var checkins = [];
-    if (sheetHadir && sheetHadir.getLastRow() > 1) {
-      var hadirRows = sheetHadir.getRange(2, 1, sheetHadir.getLastRow() - 1, 7).getValues();
-      for (var k = 0; k < hadirRows.length; k++) {
-        var hRow = hadirRows[k];
-        if (hRow[0]) {
-          checkins.push({
-            id: "c_cloud_" + k + "_" + new Date(hRow[0]).getTime(),
-            timestamp: new Date(hRow[0]).toISOString(),
-            guestId: hRow[1] || "-",
-            guestName: hRow[2] || "Tamu Undangan",
-            category: hRow[3] || "Tamu Undangan",
-            pax: Number(hRow[4] || 1),
-            table: hRow[5] || "-",
-            checkedInBy: hRow[6] || "Scanner Barcode",
-            synced: true
-          });
-        }
-      }
-    }
-
-    // D. Ambil Master Tamu Undangan dari sheet Daftar_Undangan
-    var sheetUndangan = ss.getSheetByName("Daftar_Undangan");
-    var guests = [];
-    if (sheetUndangan && sheetUndangan.getLastRow() > 1) {
-      var undanganRows = sheetUndangan.getRange(2, 1, sheetUndangan.getLastRow() - 1, 8).getValues();
-      for (var u = 0; u < undanganRows.length; u++) {
-        var gRow = undanganRows[u];
-        if (gRow[1]) {
-          guests.push({
-            id: String(gRow[0] || ("GUEST-" + u)),
-            name: String(gRow[1]),
-            category: String(gRow[2] || "Tamu Undangan"),
-            pax: Number(gRow[3] || 1),
-            table: String(gRow[4] || "Meja Reguler"),
-            qrToken: String(gRow[5] || "-"),
-            checkedIn: String(gRow[6]) === "Hadir",
-            checkedInAt: gRow[7] ? String(gRow[7]) : null,
-          });
-        }
-      }
-    }
-
-    // E. Ambil Pengaturan Acara dari sheet Pengaturan_Acara
+    // C. Ambil Pengaturan Acara dari sheet Pengaturan_Acara
     var sheetPengaturan = ss.getSheetByName("Pengaturan_Acara");
     var eventSettings = null;
     if (sheetPengaturan && sheetPengaturan.getLastRow() > 1) {
@@ -569,9 +396,7 @@ function doGet(e) {
       status: "success",
       settings: eventSettings,
       moments: moments,
-      wishes: wishes,
-      checkins: checkins,
-      guests: guests
+      wishes: wishes
     });
 
   } catch (err) {
@@ -675,19 +500,6 @@ function sanitizeName(name) {
   return name.replace(/[^a-zA-Z0-9]/g, "_").substring(0, 20);
 }
 
-function updateGuestStatusInMaster(ss, guestId, guestName) {
-  var sheetUndangan = ss.getSheetByName("Daftar_Undangan");
-  if (!sheetUndangan) return;
-  var data = sheetUndangan.getDataRange().getValues();
-  for (var r = 1; r < data.length; r++) {
-    if ((guestId && data[r][0] == guestId) || (guestName && data[r][1] == guestName)) {
-      sheetUndangan.getRange(r + 1, 7).setValue("Hadir");
-      sheetUndangan.getRange(r + 1, 8).setValue(new Date().toLocaleTimeString("id-ID"));
-      break;
-    }
-  }
-}
-
 function openDriveFolder() {
   var props = PropertiesService.getScriptProperties();
   var rootId = props.getProperty("ROOT_FOLDER_ID");
@@ -704,10 +516,10 @@ function showWebhookInfo() {
     "Cara Mendapatkan Webhook URL:",
     "1. Klik tombol 'Terapkan' (Deploy) di kanan atas editor Apps Script.\n" +
     "2. Pilih 'Penerapan Baru' (New Deployment).\n" +
-    "3. Pilih jenis: 'Aplikasi Web' (Web App).\n" +
+    "3. Pilih jenis: 'Aplikasi Web' (Web App) — bukan Library/Pustaka.\n" +
     "4. 'Jalankan sebagai': Saya.\n" +
     "5. 'Yang memiliki akses': Siapa saja (Anyone).\n" +
-    "6. Klik Terapkan dan salin URL-nya ke Panel Admin aplikasi Anda.",
+    "6. Klik Terapkan dan salin URL-nya (/exec) ke Panel Admin aplikasi Anda.",
     SpreadsheetApp.getUi().ButtonSet.OK
   );
 }

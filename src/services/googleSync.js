@@ -39,36 +39,7 @@ function blobToBase64(blob) {
   });
 }
 
-// 1. Sync Checkin to Google Sheet
-export async function syncCheckinToGoogle(checkin) {
-  const settings = getGoogleSettings();
-  if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
-    throw new Error('URL Webhook Google Apps Script belum dikonfigurasi.');
-  }
-
-  const payload = {
-    action: 'CHECK_IN',
-    timestamp: checkin.timestamp,
-    guestId: checkin.guestId,
-    guestName: checkin.guestName,
-    pax: checkin.pax,
-    category: checkin.category,
-    table: checkin.table || '-',
-    checkedInBy: checkin.checkedInBy,
-  };
-
-  await fetch(settings.sheetsWebhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    mode: 'no-cors',
-  });
-
-  addAuditLog('CHECK_IN', `${checkin.guestName} (${checkin.category}) tercatat hadir.`);
-  return { success: true };
-}
-
-// 2. Sync Wish & Voice Note to Google Sheet & Drive
+// 1. Sync Wish & Voice Note to Google Sheet & Drive
 export async function syncWishToGoogle(wish) {
   const settings = getGoogleSettings();
   if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
@@ -92,7 +63,7 @@ export async function syncWishToGoogle(wish) {
     type: wish.type,
     message: wish.message,
     audioDuration: wish.audioDuration,
-    audioBase64: audioBase64, // Saved directly to Google Drive 03_Voice_Notes folder!
+    audioBase64: audioBase64, // Saved directly to Google Drive 03_Voice_Notes_Audio folder!
   };
 
   await fetch(settings.sheetsWebhookUrl, {
@@ -106,7 +77,7 @@ export async function syncWishToGoogle(wish) {
   return { success: true };
 }
 
-// 3. Sync Moment (Photo/Video) to Google Drive & Sheet
+// 2. Sync Moment (Photo/Video) to Google Drive & Sheet
 export async function syncMediaToGoogle(moment) {
   const settings = getGoogleSettings();
   if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
@@ -171,29 +142,7 @@ export function getSyncLogs() {
   }
 }
 
-// 4. Instant 1-Click Export to CSV
-export function exportCheckinsToCSV(checkins) {
-  const headers = ['ID', 'Nama Tamu', 'Kategori', 'Pax', 'Waktu Kehadiran', 'Metode Checkin', 'Status Sync'];
-  const rows = checkins.map(c => [
-    `"${c.guestId || ''}"`,
-    `"${c.guestName || ''}"`,
-    `"${c.category || ''}"`,
-    c.pax || 1,
-    `"${c.timestamp ? new Date(c.timestamp).toLocaleString('id-ID') : '-'}"`,
-    `"${c.checkedInBy || 'self'}"`,
-    `"${c.synced ? 'Tersinkronisasi' : 'Lokal/Offline'}"`
-  ]);
-
-  const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute('download', `Daftar_Kehadiran_HeMa_Wedding_${new Date().toISOString().slice(0,10)}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
-
+// 3. Instant 1-Click Export to CSV (Ucapan & Doa)
 export function exportWishesToCSV(wishes) {
   const headers = ['ID', 'Nama Pengirim', 'Hubungan', 'Tipe', 'Durasi VN (detik)', 'Isi Pesan/Doa', 'Waktu Kirim', 'Status Sync'];
   const rows = wishes.map(w => [
@@ -217,7 +166,7 @@ export function exportWishesToCSV(wishes) {
   document.body.removeChild(link);
 }
 
-// 5. Pull Cloud Data (2-Way Realtime Synchronization)
+// 4. Pull Cloud Data (2-Way Realtime Synchronization)
 export async function pullCloudData() {
   const settings = getGoogleSettings();
   if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
@@ -237,7 +186,7 @@ export async function pullCloudData() {
   }
 }
 
-// 6. Test Koneksi Webhook Google Spreadsheet
+// 5. Test Koneksi Webhook Google Spreadsheet
 export async function testGoogleConnection(url) {
   const settings = getGoogleSettings();
   const targetUrl = (url || settings.sheetsWebhookUrl || '').trim();
@@ -249,6 +198,7 @@ export async function testGoogleConnection(url) {
   }
 
   let pingOk = false;
+  let spreadsheetName = '';
   try {
     const sep = targetUrl.includes('?') ? '&' : '?';
     const pingRes = await fetch(`${targetUrl}${sep}action=PING`, { method: 'GET' });
@@ -256,6 +206,7 @@ export async function testGoogleConnection(url) {
       const pingJson = await pingRes.json().catch(() => null);
       if (pingJson && pingJson.status === 'success') {
         pingOk = true;
+        spreadsheetName = pingJson.spreadsheetName || '';
       }
     }
   } catch (err) {
@@ -274,132 +225,11 @@ export async function testGoogleConnection(url) {
     mode: 'no-cors',
   });
 
-  addAuditLog('TEST', 'Tes pengiriman baris ke Google Sheets berhasil dikirim!');
-  return { success: true, pingOk };
+  addAuditLog('TEST', `Tes koneksi ke Google Sheets${spreadsheetName ? ` (${spreadsheetName})` : ''} berhasil!`);
+  return { success: true, pingOk, spreadsheetName };
 }
 
-// 7. Sync Guest to Google Sheet (Daftar_Undangan)
-export async function syncGuestToGoogle(guest) {
-  const settings = getGoogleSettings();
-  if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
-    console.warn('Google Webhook URL belum diisi untuk sinkronisasi tamu.');
-    return { success: false };
-  }
-
-  const payload = {
-    action: 'ADD_GUEST',
-    id: guest.id,
-    name: guest.name,
-    category: guest.category || 'Tamu Undangan',
-    pax: guest.pax || 1,
-    table: guest.table || 'Meja Reguler',
-    qrToken: guest.qrToken || '-',
-    checkedIn: guest.checkedIn || false,
-    checkedInAt: guest.checkedInAt || null,
-  };
-
-  try {
-    await fetch(settings.sheetsWebhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-      mode: 'no-cors',
-    });
-    addAuditLog('GUEST', `Tamu "${guest.name}" (${guest.category}) didaftarkan ke Google Sheet.`);
-    return { success: true };
-  } catch (err) {
-    console.warn('Gagal sync guest to Google:', err);
-    return { success: false, error: err };
-  }
-}
-
-// 8. Sync Batch Guests to Google Sheet (Daftar_Undangan)
-export async function syncAllGuestsToGoogle(guests) {
-  const settings = getGoogleSettings();
-  if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
-    throw new Error('URL Webhook Google Apps Script belum dikonfigurasi.');
-  }
-
-  const payload = {
-    action: 'SYNC_ALL_GUESTS',
-    guests: (guests || []).map((g) => ({
-      id: g.id,
-      name: g.name,
-      category: g.category || 'Tamu Undangan',
-      pax: g.pax || 1,
-      table: g.table || 'Meja Reguler',
-      qrToken: g.qrToken || '-',
-      checkedIn: g.checkedIn || false,
-      checkedInAt: g.checkedInAt || null,
-    })),
-  };
-
-  await fetch(settings.sheetsWebhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    mode: 'no-cors',
-  });
-
-  addAuditLog('GUEST', `${guests.length} tamu disinkronkan ke Google Sheet Daftar_Undangan.`);
-  return { success: true };
-}
-
-// 8b. Hapus Satu Tamu dari Google Sheet (Daftar_Undangan)
-export async function deleteGuestFromGoogle(guestId, guestName) {
-  const settings = getGoogleSettings();
-  if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
-    return { success: false };
-  }
-
-  const payload = {
-    action: 'DELETE_GUEST',
-    id: guestId,
-    name: guestName,
-  };
-
-  try {
-    await fetch(settings.sheetsWebhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-      mode: 'no-cors',
-    });
-    addAuditLog('GUEST', `Tamu "${guestName || guestId}" dihapus dari Google Sheet.`);
-    return { success: true };
-  } catch (err) {
-    console.warn('Gagal menghapus tamu di Google:', err);
-    return { success: false, error: err };
-  }
-}
-
-// 8c. Kosongkan Seluruh Tamu dari Google Sheet (Daftar_Undangan)
-export async function clearAllGuestsFromGoogle() {
-  const settings = getGoogleSettings();
-  if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
-    return { success: false };
-  }
-
-  const payload = {
-    action: 'CLEAR_ALL_GUESTS',
-  };
-
-  try {
-    await fetch(settings.sheetsWebhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-      mode: 'no-cors',
-    });
-    addAuditLog('GUEST', 'Seluruh data tamu di Google Sheet Daftar_Undangan telah dikosongkan.');
-    return { success: true };
-  } catch (err) {
-    console.warn('Gagal mengosongkan tamu di Google:', err);
-    return { success: false, error: err };
-  }
-}
-
-// 9. Sync Event Settings (Pengantin, Tanggal, Venue, dll.) to Google Sheet
+// 6. Sync Event Settings (Pengantin, Tanggal, Venue, dll.) to Google Sheet
 export async function syncEventSettingsToGoogle(eventSettings) {
   const settings = getGoogleSettings();
   if (!settings.sheetsWebhookUrl || !settings.sheetsWebhookUrl.startsWith('http')) {
@@ -437,4 +267,3 @@ export async function syncEventSettingsToGoogle(eventSettings) {
     return { success: false, error: err };
   }
 }
-

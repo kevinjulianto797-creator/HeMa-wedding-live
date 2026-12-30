@@ -4,21 +4,19 @@ import {
   Maximize2, 
   Minimize2, 
   Sparkles, 
-  Users, 
   Heart, 
   Clock, 
   ChevronLeft,
   ChevronRight,
   ArrowLeft
 } from 'lucide-react';
-import { getAllMoments, getAllWishes, getAllCheckins } from '../services/db';
+import { getAllMoments, getAllWishes } from '../services/db';
 import { getWeddingSettings, getShareableWeddingUrl } from '../services/weddingSettings';
 
 export function LiveScreen({ setActivePage }) {
   const [settings, setSettings] = useState(getWeddingSettings());
   const [moments, setMoments] = useState([]);
   const [wishes, setWishes] = useState([]);
-  const [checkinsCount, setCheckinsCount] = useState(0);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [qrVenueUrl, setQrVenueUrl] = useState('');
@@ -60,10 +58,9 @@ export function LiveScreen({ setActivePage }) {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [m, w, c] = await Promise.all([
+        const [m, w] = await Promise.all([
           getAllMoments(),
           getAllWishes(),
-          getAllCheckins(),
         ]);
         if (m) {
           const realMoments = (m || []).filter(
@@ -74,7 +71,6 @@ export function LiveScreen({ setActivePage }) {
         if (w) {
           setWishes(w);
         }
-        setCheckinsCount(c ? c.length : 0);
       } catch (e) {
         console.error('LiveScreen fetch error:', e);
       }
@@ -143,8 +139,8 @@ export function LiveScreen({ setActivePage }) {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-navy-900/90 border border-emerald-500/40 text-emerald-400 text-xs font-semibold">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-            <Users className="w-3.5 h-3.5" />
-            <span>{checkinsCount} Tamu Hadir</span>
+            <Heart className="w-3.5 h-3.5" />
+            <span>{moments.length} Momen • {wishes.length} Doa</span>
           </div>
 
           <button

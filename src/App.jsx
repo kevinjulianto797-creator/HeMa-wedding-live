@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { BottomNav } from './components/BottomNav';
 import { Home } from './pages/Home';
-import { CheckIn } from './pages/CheckIn';
 import { Moments } from './pages/Moments';
 import { Wishes } from './pages/Wishes';
 import { Admin } from './pages/Admin';
@@ -16,7 +15,7 @@ export function App() {
   const [activePage, setActivePage] = useState('home');
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
-  // Sync with URL hash (e.g. #live, #checkin, #admin, #photographer)
+  // Sync with URL hash (e.g. #live, #moments, #wishes, #admin, #photographer)
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '');
@@ -79,7 +78,6 @@ export function App() {
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 pt-4 sm:pt-6">
         <SyncQueueBanner />
         {activePage === 'home' && <Home setActivePage={handlePageChange} />}
-        {activePage === 'checkin' && <CheckIn setActivePage={handlePageChange} />}
         {activePage === 'moments' && <Moments setActivePage={handlePageChange} />}
         {activePage === 'wishes' && <Wishes setActivePage={handlePageChange} />}
         {activePage === 'admin' && <Admin setActivePage={handlePageChange} />}

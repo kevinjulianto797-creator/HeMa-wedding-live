@@ -6,28 +6,21 @@ const DB_VERSION = 1;
 export async function initDB() {
   return openDB(DB_NAME, DB_VERSION, {
     upgrade(db) {
-      // 1. Store for check-ins (both offline queue and local cache)
-      if (!db.objectStoreNames.contains('checkins')) {
-        const checkinStore = db.createObjectStore('checkins', { keyPath: 'id' });
-        checkinStore.createIndex('synced', 'synced');
-        checkinStore.createIndex('guestId', 'guestId');
-      }
-
-      // 2. Store for wishes (text & voice note)
+      // 1. Store for wishes (text & voice note)
       if (!db.objectStoreNames.contains('wishes')) {
         const wishStore = db.createObjectStore('wishes', { keyPath: 'id' });
         wishStore.createIndex('synced', 'synced');
         wishStore.createIndex('timestamp', 'timestamp');
       }
 
-      // 3. Store for moments (photos & videos)
+      // 2. Store for moments (photos & videos)
       if (!db.objectStoreNames.contains('moments')) {
         const momentStore = db.createObjectStore('moments', { keyPath: 'id' });
         momentStore.createIndex('synced', 'synced');
         momentStore.createIndex('timestamp', 'timestamp');
       }
 
-      // 4. Store for guests list & general app state
+      // 3. Store for general app state
       if (!db.objectStoreNames.contains('app_state')) {
         db.createObjectStore('app_state', { keyPath: 'key' });
       }
@@ -35,50 +28,12 @@ export async function initDB() {
   });
 }
 
-// --- CHECK-IN OPERATIONS ---
-export async function saveCheckin(checkin) {
-  const db = await initDB();
-  const item = {
-    id: checkin.id || `chk_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-    guestId: checkin.guestId,
-    guestName: checkin.guestName,
-    pax: checkin.pax || 1,
-    category: checkin.category || 'Tamu Undangan',
-    timestamp: checkin.timestamp || new Date().toISOString(),
-    checkedInBy: checkin.checkedInBy || 'self', // 'self' or 'admin'
-    synced: checkin.synced ?? false,
-  };
-  await db.put('checkins', item);
-  return item;
-}
-
-export async function getPendingCheckins() {
-  const db = await initDB();
-  const tx = db.transaction('checkins', 'readonly');
-  const index = tx.store.index('synced');
-  return index.getAll(false);
-}
-
-export async function getAllCheckins() {
-  const db = await initDB();
-  return db.getAll('checkins');
-}
-
-export async function markCheckinSynced(id) {
-  const db = await initDB();
-  const item = await db.get('checkins', id);
-  if (item) {
-    item.synced = true;
-    await db.put('checkins', item);
-  }
-}
-
 // --- WISHES & VOICE NOTES OPERATIONS ---
 export async function saveWish(wish) {
   const db = await initDB();
   const item = {
     id: wish.id || `wsh_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-    senderName: wish.senderName || 'Tamu Undangan',
+    senderName: wish.senderName || 'Anonim',
     relationship: wish.relationship || 'Teman',
     message: wish.message || '',
     type: wish.type || 'text', // 'text' | 'voice'
@@ -120,7 +75,7 @@ export async function saveMoment(moment) {
   const item = {
     id: moment.id || `mmt_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
     caption: moment.caption || '',
-    uploaderName: moment.uploaderName || 'Tamu Undangan',
+    uploaderName: moment.uploaderName || 'Anonim',
     uploaderRole: moment.uploaderRole || 'guest', // 'photographer' | 'guest'
     type: moment.type || 'photo', // 'photo' | 'video'
     category: moment.category || 'Momen Bahagia',
@@ -167,7 +122,7 @@ export async function updateMomentLikes(id, increment = 1) {
   return 0;
 }
 
-// --- APP STATE / GUEST CACHE ---
+// --- APP STATE ---
 export async function setAppState(key, value) {
   const db = await initDB();
   await db.put('app_state', { key, value });
@@ -218,7 +173,7 @@ export async function mergeCloudMoments(cloudMoments) {
     cloudMap.set(key, {
       id: cm.id || `mmt_cloud_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
       caption: cm.caption || '',
-      uploaderName: cm.uploaderName || 'Tamu Undangan',
+      uploaderName: cm.uploaderName || 'Anonim',
       uploaderRole: cm.uploaderRole || 'guest',
       type: cm.type || existingLocal?.type || 'photo',
       category: cm.category || 'Momen Bahagia',
@@ -230,8 +185,6 @@ export async function mergeCloudMoments(cloudMoments) {
     });
   }
 
-  // Jika cloud kosong (misal database di-setup ulang oleh pengantin),
-  // sinkronisasi lokal akan mencerminkan cloud yang bersih tanpa data lama
   const tx = db.transaction('moments', 'readwrite');
   await tx.store.clear();
 
@@ -276,7 +229,7 @@ export async function mergeCloudWishes(cloudWishes) {
 
     cloudMap.set(key, {
       id: cw.id || `wsh_cloud_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      senderName: cw.senderName || 'Tamu Undangan',
+      senderName: cw.senderName || 'Anonim',
       relationship: cw.relationship || 'Teman',
       message: cw.message || '',
       type: cw.type || (audioUrl || existingLocal?.audioBlob ? 'voice' : 'text'),
@@ -302,55 +255,18 @@ export async function mergeCloudWishes(cloudWishes) {
   return cloudMap.size;
 }
 
-export async function mergeCloudCheckins(cloudCheckins) {
-  if (!Array.isArray(cloudCheckins)) return 0;
-  const db = await initDB();
-  const localCheckins = await db.getAll('checkins');
-
-  const pendingLocal = localCheckins.filter(c => c.synced === false);
-
-  const cloudMap = new Map();
-  for (const cc of cloudCheckins) {
-    const key = `${cc.timestamp}_${cc.guestName}`;
-    cloudMap.set(key, {
-      id: cc.id || `chk_cloud_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      guestId: cc.guestId || '-',
-      guestName: cc.guestName || 'Tamu Undangan',
-      pax: cc.pax || 1,
-      category: cc.category || 'Tamu Undangan',
-      table: cc.table || '-',
-      timestamp: cc.timestamp || new Date().toISOString(),
-      checkedInBy: cc.checkedInBy || 'self',
-      synced: true,
-    });
-  }
-
-  const tx = db.transaction('checkins', 'readwrite');
-  await tx.store.clear();
-
-  for (const pc of pendingLocal) {
-    await tx.store.put(pc);
-  }
-  for (const cc of cloudMap.values()) {
-    await tx.store.put(cc);
-  }
-  await tx.done;
-
-  return cloudMap.size;
-}
-
 // Reset / Bersihkan seluruh data lokal (uji coba)
 export async function clearAllEventData() {
   const db = await initDB();
-  const tx = db.transaction(['moments', 'wishes', 'checkins', 'app_state'], 'readwrite');
+  const tx = db.transaction(['moments', 'wishes', 'app_state'], 'readwrite');
   await tx.objectStore('moments').clear();
   await tx.objectStore('wishes').clear();
-  await tx.objectStore('checkins').clear();
   await tx.objectStore('app_state').clear();
   await tx.done;
 
   localStorage.removeItem('hema_guest_upload_quota');
   localStorage.removeItem('hema_sync_logs');
+  localStorage.removeItem('hema_current_guest_name');
 
   window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
   return true;
@@ -361,17 +277,13 @@ export async function clearPendingDrafts() {
   const db = await initDB();
   const moments = await db.getAll('moments');
   const wishes = await db.getAll('wishes');
-  const checkins = await db.getAll('checkins');
 
-  const tx = db.transaction(['moments', 'wishes', 'checkins'], 'readwrite');
+  const tx = db.transaction(['moments', 'wishes'], 'readwrite');
   for (const m of moments) {
     if (m.synced === false) await tx.objectStore('moments').delete(m.id);
   }
   for (const w of wishes) {
     if (w.synced === false) await tx.objectStore('wishes').delete(w.id);
-  }
-  for (const c of checkins) {
-    if (c.synced === false) await tx.objectStore('checkins').delete(c.id);
   }
   await tx.done;
 

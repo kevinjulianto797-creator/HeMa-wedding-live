@@ -1,32 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
-  ShieldCheck, 
   Lock, 
-  Settings, 
   FileSpreadsheet, 
   Database, 
   Key, 
   CheckCircle2, 
   Download, 
-  Calendar, 
-  MapPin, 
   Heart,
-  Users,
-  History,
   RefreshCw,
-  Clock,
   Tv,
-  UserPlus,
-  QrCode,
   Trash2,
-  FileText,
-  Search,
   Sparkles,
   Cloud,
-  Upload,
-  ExternalLink,
   HelpCircle,
-  FileUp,
   MessageCircle,
   Copy,
   Check,
@@ -44,33 +30,20 @@ import {
 import { 
   getGoogleSettings, 
   saveGoogleSettings, 
-  exportCheckinsToCSV, 
   exportWishesToCSV,
   getSyncLogs,
   testGoogleConnection,
-  syncAllGuestsToGoogle,
   syncEventSettingsToGoogle
 } from '../services/googleSync';
-import { getAllCheckins, getAllWishes, getAllMoments, clearAllEventData } from '../services/db';
-import { 
-  getAllGuests, 
-  addGuest, 
-  deleteGuest, 
-  importGuestsFromExcelFile,
-  downloadGuestTemplateExcel,
-  clearAllGuests 
-} from '../services/guestService';
-import { QRGeneratorModal } from '../components/QRGeneratorModal';
-import { INITIAL_GUESTS } from '../services/mockData';
+import { getAllWishes, getAllMoments, clearAllEventData } from '../services/db';
 
 export function Admin({ setActivePage }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
-  const [activeTab, setActiveTab] = useState('guests'); // 'guests' | 'wedding_info' | 'google' | 'export' | 'security'
+  const [activeTab, setActiveTab] = useState('wedding_info'); // 'wedding_info' | 'google' | 'export' | 'security'
 
   // Loading States for Buttons
-  const [isAddingGuest, setIsAddingGuest] = useState(false);
   const [isSavingWeddingInfo, setIsSavingWeddingInfo] = useState(false);
   const [isSavingGoogle, setIsSavingGoogle] = useState(false);
   const [isSavingPin, setIsSavingPin] = useState(false);
@@ -87,53 +60,29 @@ export function Admin({ setActivePage }) {
   const [testingGoogle, setTestingGoogle] = useState(false);
   const [googleTestStatus, setGoogleTestStatus] = useState(null);
 
-  // Guest Management State
-  const [guestList, setGuestList] = useState([]);
-  const [guestSearch, setGuestSearch] = useState('');
-  const [newGuestName, setNewGuestName] = useState('');
-  const [newGuestCategory, setNewGuestCategory] = useState('Tamu Undangan');
-  const [newGuestPax, setNewGuestPax] = useState(1);
-  const [newGuestTable, setNewGuestTable] = useState('Meja Reguler');
-  const [guestSuccessMsg, setGuestSuccessMsg] = useState('');
-
-  // Excel File Upload State
-  const [selectedExcelFile, setSelectedExcelFile] = useState(null);
-  const [isImportingExcel, setIsImportingExcel] = useState(false);
-  const [isSyncingGuests, setIsSyncingGuests] = useState(false);
-  const [excelSuccessMsg, setExcelSuccessMsg] = useState('');
-  const fileInputRef = useRef(null);
-
-  // QR Modal for viewing/downloading individual guest pass
-  const [selectedGuestQr, setSelectedGuestQr] = useState(null);
-
   // Stats & Logs
-  const [stats, setStats] = useState({ checkins: 0, wishes: 0, moments: 0 });
+  const [stats, setStats] = useState({ wishes: 0, moments: 0 });
   const [auditLogs, setAuditLogs] = useState([]);
 
   useEffect(() => {
     if (isAuthenticated) {
       loadData();
       const handleSync = () => loadData();
-      window.addEventListener('wedding-guests-updated', handleSync);
       window.addEventListener('wedding-sync-completed', handleSync);
       return () => {
-        window.removeEventListener('wedding-guests-updated', handleSync);
         window.removeEventListener('wedding-sync-completed', handleSync);
       };
     }
   }, [isAuthenticated]);
 
   const loadData = async () => {
-    const [c, w, m, g] = await Promise.all([
-      getAllCheckins(),
+    const [w, m] = await Promise.all([
       getAllWishes(),
       getAllMoments(),
-      getAllGuests(),
     ]);
 
-    setStats({ checkins: c.length, wishes: w.length, moments: m.length });
+    setStats({ wishes: w.length, moments: m.length });
     setAuditLogs(getSyncLogs());
-    setGuestList(Array.isArray(g) ? g : []);
   };
 
   const handleLogin = (e) => {
@@ -145,96 +94,6 @@ export function Admin({ setActivePage }) {
       setPinError(false);
     } else {
       setPinError(true);
-    }
-  };
-
-  // 1. Add Single Guest
-  const handleAddGuest = async (e) => {
-    e.preventDefault();
-    if (!newGuestName.trim() || isAddingGuest) return;
-
-    setIsAddingGuest(true);
-    try {
-      const created = await addGuest({
-        name: newGuestName,
-        category: newGuestCategory,
-        pax: newGuestPax,
-        table: newGuestTable,
-      });
-
-      setGuestSuccessMsg(`Tamu "${created.name}" berhasil ditambahkan & disinkronkan ke Google Spreadsheet!`);
-      setNewGuestName('');
-      setNewGuestPax(1);
-      setNewGuestTable('Meja Reguler');
-      await loadData();
-
-      setTimeout(() => setGuestSuccessMsg(''), 4000);
-    } catch (err) {
-      console.error('Error adding guest:', err);
-      alert('Gagal menambahkan tamu: ' + (err.message || 'Terjadi kesalahan sistem'));
-    } finally {
-      setIsAddingGuest(false);
-    }
-  };
-
-  const handleSyncAllGuestsToGoogle = async () => {
-    if (guestList.length === 0) {
-      alert('Belum ada tamu yang terdaftar.');
-      return;
-    }
-    setIsSyncingGuests(true);
-    try {
-      await syncAllGuestsToGoogle(guestList);
-      setGuestSuccessMsg(`✅ Berhasil menyinkronkan seluruh (${guestList.length}) tamu ke Google Spreadsheet (sheet Daftar_Undangan)!`);
-      setTimeout(() => setGuestSuccessMsg(''), 5000);
-    } catch (err) {
-      alert('Gagal menyinkronkan: ' + (err.message || 'Periksa URL Webhook Google di Tab Integrasi Google.'));
-    } finally {
-      setIsSyncingGuests(false);
-    }
-  };
-
-  // 2. Upload & Parse Excel File (.xlsx, .xls, .csv)
-  const handleExcelFileSelect = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setSelectedExcelFile(file);
-      setExcelSuccessMsg('');
-    }
-  };
-
-  const handleProcessExcelUpload = async () => {
-    if (!selectedExcelFile) return;
-
-    setIsImportingExcel(true);
-    try {
-      const imported = await importGuestsFromExcelFile(selectedExcelFile);
-      setExcelSuccessMsg(`Berhasil mengimpor ${imported.length} tamu dari file Excel "${selectedExcelFile.name}"!`);
-      setSelectedExcelFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      await loadData();
-      setTimeout(() => setExcelSuccessMsg(''), 5000);
-    } catch (err) {
-      console.error('Error importing Excel:', err);
-      alert('Gagal membaca file Excel. Pastikan format file .xlsx, .xls, atau .csv valid.');
-    } finally {
-      setIsImportingExcel(false);
-    }
-  };
-
-  // 3. Delete Guest
-  const handleDeleteGuest = async (id, name) => {
-    if (window.confirm(`Hapus tamu "${name}" dari daftar undangan?`)) {
-      await deleteGuest(id);
-      await loadData();
-    }
-  };
-
-  // 4. Clear All Guests
-  const handleClearAllGuests = async () => {
-    if (window.confirm('PERINGATAN: Apakah Anda yakin ingin MENGHAPUS SEMUA data tamu undangan? Tindakan ini akan mengosongkan daftar tamu.')) {
-      await clearAllGuests();
-      await loadData();
     }
   };
 
@@ -544,7 +403,7 @@ export function Admin({ setActivePage }) {
   const handleResetAllEventData = async () => {
     const confirmed = window.confirm(
       '⚠️ PERINGATAN RESET DATABASE ACARA:\n\n' +
-      'Apakah Anda yakin ingin MENGHAPUS SEMUA data cache lokal (foto momen, video, ucapan doa, dan kehadiran) di perangkat ini?\n\n' +
+      'Apakah Anda yakin ingin MENGHAPUS SEMUA data cache lokal (foto momen, video, dan ucapan doa) di perangkat ini?\n\n' +
       'Fitur ini wajib dijalankan jika Anda baru saja melakukan "Setup Database Ulang" di Google Spreadsheet agar aplikasi bersih dan kembali sinkron dari awal.'
     );
     if (!confirmed) return;
@@ -591,8 +450,8 @@ export function Admin({ setActivePage }) {
       setGoogleTestStatus({
         type: 'success',
         message: res.pingOk
-          ? '✅ Web App aktif & sinyal uji coba berhasil dikirim! Cek tab "Kehadiran" di Google Spreadsheet Anda untuk baris bertuliskan "TES KONEKSI BERHASIL".'
-          : '✅ Sinyal uji coba berhasil dikirim! Buka Google Spreadsheet Anda dan cek tab "Kehadiran" untuk memastikan muncul baris bertuliskan "TES KONEKSI BERHASIL".'
+          ? `✅ Terhubung ke Google Spreadsheet${res.spreadsheetName ? ` "${res.spreadsheetName}"` : ''}! Web App siap menyimpan foto, video, ucapan & voice note.`
+          : '✅ Sinyal uji coba berhasil dikirim! Pastikan Web App sudah di-deploy sebagai Aplikasi Web dengan akses "Siapa saja (Anyone)".'
       });
     } catch (err) {
       setGoogleTestStatus({
@@ -605,23 +464,11 @@ export function Admin({ setActivePage }) {
     }
   };
 
-  // Export handlers
-  const handleExportCheckins = async () => {
-    const checkins = await getAllCheckins();
-    exportCheckinsToCSV(checkins);
-  };
-
+  // Export handler
   const handleExportWishes = async () => {
     const wishes = await getAllWishes();
     exportWishesToCSV(wishes);
   };
-
-  const filteredGuests = guestList.filter((g) =>
-    g.name.toLowerCase().includes(guestSearch.toLowerCase()) ||
-    (g.category && g.category.toLowerCase().includes(guestSearch.toLowerCase())) ||
-    (g.table && g.table.toLowerCase().includes(guestSearch.toLowerCase())) ||
-    (g.qrToken && g.qrToken.toLowerCase().includes(guestSearch.toLowerCase()))
-  );
 
   // Hidden PIN Lock Screen
   if (!isAuthenticated) {
@@ -683,7 +530,7 @@ export function Admin({ setActivePage }) {
             Panel Admin Pernikahan
           </h2>
           <p className="text-xs text-slate-500">
-            Kelola daftar tamu, upload file Excel, integrasi Google Sheets & Drive, serta keamanan.
+            Kelola informasi acara, tautan & QR berbagi momen, integrasi Google Sheets & Drive, serta keamanan.
           </p>
         </div>
 
@@ -706,17 +553,6 @@ export function Admin({ setActivePage }) {
 
       {/* Tabs Selector */}
       <div className="flex items-center gap-1.5 p-1 bg-slate-100 border border-slate-200 rounded-2xl overflow-x-auto">
-        <button
-          onClick={() => setActiveTab('guests')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-            activeTab === 'guests'
-              ? 'bg-navy-950 text-white shadow-xs font-bold'
-              : 'text-slate-600 hover:text-navy-900'
-          }`}
-        >
-          <Users className="w-3.5 h-3.5" />
-          <span>Kelola Tamu & Barcode ({guestList.length})</span>
-        </button>
         <button
           onClick={() => setActiveTab('wedding_info')}
           className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
@@ -763,340 +599,7 @@ export function Admin({ setActivePage }) {
         </button>
       </div>
 
-      {/* TAB 1: KELOLA TAMU & UPLOAD EXCEL (.XLSX / .CSV) */}
-      {activeTab === 'guests' && (
-        <div className="space-y-6">
-          {/* Summary Stats */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-white p-3.5 rounded-2xl text-center border border-slate-200 shadow-sm">
-              <span className="text-[11px] text-slate-500">Total Tamu Terdaftar</span>
-              <p className="text-xl font-bold font-mono text-navy-950">{guestList.length}</p>
-            </div>
-            <div className="bg-white p-3.5 rounded-2xl text-center border border-emerald-200 bg-emerald-50/50 shadow-sm">
-              <span className="text-[11px] text-emerald-700 font-semibold">Sudah Hadir</span>
-              <p className="text-xl font-bold font-mono text-emerald-700">
-                {guestList.filter((g) => g.checkedIn).length}
-              </p>
-            </div>
-            <div className="bg-white p-3.5 rounded-2xl text-center border border-amber-200 bg-amber-50/50 shadow-sm">
-              <span className="text-[11px] text-amber-700 font-semibold">Belum Hadir</span>
-              <p className="text-xl font-bold font-mono text-amber-700">
-                {guestList.filter((g) => !g.checkedIn).length}
-              </p>
-            </div>
-          </div>
-
-          {/* Form 1: Upload File Excel (.xlsx / .csv) dari File Manager */}
-          <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
-                <div>
-                  <h3 className="font-serif font-bold text-base sm:text-lg text-navy-950">
-                    Upload File Excel Tamu (.xlsx / .csv)
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Pilih file langsung dari laptop / File Manager Anda. Barcode & QR akan dibuatkan otomatis.
-                  </p>
-                </div>
-              </div>
-
-              {/* Download Sample Excel Template */}
-              <button
-                type="button"
-                onClick={downloadGuestTemplateExcel}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 border border-slate-200 text-xs font-semibold transition"
-                title="Download template Excel dengan kolom contoh"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Unduh Format Template (.xlsx)</span>
-              </button>
-            </div>
-
-            {excelSuccessMsg && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>{excelSuccessMsg}</span>
-              </div>
-            )}
-
-            {/* File Dropzone */}
-            <div className="space-y-3">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx, .xls, .csv"
-                onChange={handleExcelFileSelect}
-                className="hidden"
-                id="excel-file-input"
-              />
-
-              <label
-                htmlFor="excel-file-input"
-                className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 rounded-2xl hover:border-navy-600 bg-slate-50 cursor-pointer transition"
-              >
-                <FileUp className="w-8 h-8 text-navy-700 mb-2" />
-                {selectedExcelFile ? (
-                  <div className="text-center">
-                    <p className="text-xs font-bold text-navy-950">{selectedExcelFile.name}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Ukuran: {(selectedExcelFile.size / 1024).toFixed(1)} KB (Klik untuk ganti file)
-                    </p>
-                  </div>
-                ) : (
-                  <div className="text-center">
-                    <p className="text-xs font-bold text-navy-950">
-                      Klik di Sini untuk Memilih File Excel dari Laptop / HP
-                    </p>
-                    <p className="text-[10px] text-slate-500 mt-1">
-                      Mendukung format Microsoft Excel (.xlsx, .xls) dan CSV
-                    </p>
-                  </div>
-                )}
-              </label>
-
-              {selectedExcelFile && (
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-xs text-slate-600">
-                    File siap diproses ke database dan digenerate QR code.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleProcessExcelUpload}
-                    disabled={isImportingExcel}
-                    className="px-5 py-2.5 bg-navy-950 hover:bg-navy-900 text-white font-bold text-xs rounded-xl transition shadow-md flex items-center gap-1.5"
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span>{isImportingExcel ? 'Memproses...' : 'Import File Excel Sekarang'}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Form 2: Tambah Tamu Satuan */}
-          <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-              <UserPlus className="w-5 h-5 text-navy-800" />
-              <div>
-                <h3 className="font-serif font-bold text-base sm:text-lg text-navy-950">
-                  Tambah Tamu Satuan (Manual Form)
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  Tambahkan satu tamu secara instan jika ada tamu susulan.
-                </p>
-              </div>
-            </div>
-
-            {guestSuccessMsg && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>{guestSuccessMsg}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleAddGuest} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nama Tamu / Keluarga
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newGuestName}
-                  onChange={(e) => setNewGuestName(e.target.value)}
-                  placeholder="Contoh: Bpk. Bambang & Istri"
-                  className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-navy-600 focus:bg-white transition"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Kategori Tamu
-                </label>
-                <select
-                  value={newGuestCategory}
-                  onChange={(e) => setNewGuestCategory(e.target.value)}
-                  className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-navy-600 focus:bg-white transition cursor-pointer"
-                >
-                  <option value="VIP / Kehormatan">VIP / Kehormatan</option>
-                  <option value="Keluarga Mempelai Pria">Keluarga Pria</option>
-                  <option value="Keluarga Mempelai Wanita">Keluarga Wanita</option>
-                  <option value="Teman Kerja / Rekan Kantor">Teman Kerja</option>
-                  <option value="Sahabat / Groomsmen / Bridesmaid">Sahabat</option>
-                  <option value="Tamu Undangan">Tamu Reguler</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Jumlah Orang (Pax)
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={newGuestPax}
-                  onChange={(e) => setNewGuestPax(e.target.value)}
-                  className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-navy-600 focus:bg-white transition"
-                />
-              </div>
-
-              <div className="sm:col-span-3">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nomor / Nama Meja
-                </label>
-                <input
-                  type="text"
-                  value={newGuestTable}
-                  onChange={(e) => setNewGuestTable(e.target.value)}
-                  placeholder="Contoh: Meja VIP 02"
-                  className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-navy-600 focus:bg-white transition"
-                />
-              </div>
-
-              <div className="flex flex-col justify-end">
-                <button
-                  type="submit"
-                  disabled={isAddingGuest}
-                  className="w-full h-10 bg-navy-950 hover:bg-navy-900 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition shadow-md flex items-center justify-center gap-1.5"
-                >
-                  {isAddingGuest ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus className="w-4 h-4" />
-                      <span>+ Simpan & Buat QR</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* List Tamu & Barcode Pass */}
-          <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="min-w-0">
-                <h4 className="font-serif font-bold text-navy-950 text-base">
-                  Daftar Tamu & Barcode Tiket ({filteredGuests.length})
-                </h4>
-                <p className="text-[11px] text-slate-500">
-                  Klik tombol QR untuk mengunduh gambar QR Code pass dan kirim via WhatsApp ke tamu.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 max-w-full">
-                <div className="relative flex-1 sm:flex-initial">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 transform -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={guestSearch}
-                    onChange={(e) => setGuestSearch(e.target.value)}
-                    placeholder="Cari nama / meja..."
-                    className="h-9 w-full sm:w-44 bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-navy-600 focus:bg-white transition"
-                  />
-                </div>
-                {guestList.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleSyncAllGuestsToGoogle}
-                    disabled={isSyncingGuests}
-                    className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-xs disabled:opacity-50 shrink-0"
-                    title="Kirim & sinkronkan seluruh daftar tamu ke Google Spreadsheet (sheet Daftar_Undangan)"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGuests ? 'animate-spin' : ''}`} />
-                    <span className="hidden sm:inline">{isSyncingGuests ? 'Menyinkronkan...' : 'Sinkron ke Spreadsheet'}</span>
-                    <span className="sm:hidden">{isSyncingGuests ? 'Sync...' : 'Sync'}</span>
-                  </button>
-                )}
-                {guestList.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAllGuests}
-                    className="h-9 px-3 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
-                    title="Kosongkan seluruh data tamu"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Kosongkan Semua</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto pr-1">
-              {filteredGuests.length === 0 ? (
-                <div className="py-8 text-center text-slate-400 text-xs">
-                  {guestSearch ? (
-                    'Tidak ada nama tamu yang cocok dengan pencarian.'
-                  ) : (
-                    <div className="space-y-1">
-                      <p className="font-semibold text-slate-500">Daftar Tamu Masih Kosong</p>
-                      <p className="text-[11px] text-slate-400">Silakan upload file Excel atau tambahkan tamu manual melalui formulir di atas.</p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                filteredGuests.map((guest) => (
-                  <div key={guest.id} className="py-3 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs sm:text-sm text-navy-950">
-                          {guest.name}
-                        </span>
-                        {guest.checkedIn && (
-                          <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold border border-emerald-200">
-                            Hadir
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                        <span className="text-navy-900 font-semibold">{guest.category}</span>
-                        <span>•</span>
-                        <span>{guest.table}</span>
-                        <span>•</span>
-                        <span>{guest.pax} Orang</span>
-                        <span>•</span>
-                        <span className="font-mono text-[10px] text-slate-400">{guest.qrToken}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        onClick={() =>
-                          setSelectedGuestQr({
-                            value: guest.qrToken,
-                            title: guest.name,
-                            subtitle: `${guest.category} • ${guest.table} (${guest.pax} Pax)`,
-                          })
-                        }
-                        title="Lihat / Unduh QR Code Tamu"
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-900 border border-navy-200 text-xs font-semibold transition"
-                      >
-                        <QrCode className="w-3.5 h-3.5 text-navy-700" />
-                        <span className="hidden sm:inline">QR Code</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleDeleteGuest(guest.id, guest.name)}
-                        title="Hapus Tamu"
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: NAMA PENGANTIN & WAKTU ACARA */}
+      {/* TAB 1: NAMA PENGANTIN & WAKTU ACARA */}
       {activeTab === 'wedding_info' && (
         <div className="space-y-6">
           <form onSubmit={handleSaveWeddingSettings} className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
@@ -1597,35 +1100,32 @@ export function Admin({ setActivePage }) {
         </div>
       )}
 
-      {/* TAB 5: EKSPOR DATA CSV */}
+      {/* TAB 3: EKSPOR DATA CSV */}
       {activeTab === 'export' && (
         <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
             <FileSpreadsheet className="w-5 h-5 text-navy-800" />
             <h3 className="font-serif font-bold text-lg text-navy-950">
-              Download Rekapan Data Acara (Excel / CSV)
+              Download Rekapan Ucapan & Doa (Excel / CSV)
             </h3>
           </div>
 
           <p className="text-xs text-slate-600">
-            Unduh seluruh rekapan kehadiran tamu dan buku ucapan ke format file CSV yang dapat langsung dibuka di Microsoft Excel atau diimpor ke Google Sheets.
+            Unduh seluruh buku ucapan dan doa ke format file CSV yang dapat langsung dibuka di Microsoft Excel atau diimpor ke Google Sheets. Seluruh foto & video tersimpan otomatis di Google Drive.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <button
-              onClick={handleExportCheckins}
-              className="flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-2xl transition group"
-            >
+            <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-2xl">
               <div className="text-left">
-                <span className="text-xs font-bold text-navy-950 group-hover:text-navy-800 transition block">
-                  Download Buku Tamu & Kehadiran
+                <span className="text-xs font-bold text-navy-950 block">
+                  Total Momen Foto & Video
                 </span>
                 <span className="text-[11px] text-slate-500">
-                  Total {stats.checkins} tamu tercatat hadir.
+                  {stats.moments} foto/video tersimpan di galeri & Google Drive.
                 </span>
               </div>
-              <Download className="w-5 h-5 text-navy-800 group-hover:translate-y-0.5 transition shrink-0 ml-2" />
-            </button>
+              <Cloud className="w-5 h-5 text-navy-700 shrink-0 ml-2" />
+            </div>
 
             <button
               onClick={handleExportWishes}
@@ -1727,7 +1227,7 @@ export function Admin({ setActivePage }) {
                   Bersihkan Cache & Reset Data Uji Coba Acara
                 </h4>
                 <p className="text-xs text-rose-700 mt-1 leading-relaxed">
-                  Jika Anda baru saja melakukan <strong>"Setup Database Ulang"</strong> di Google Spreadsheet atau ingin menghapus seluruh foto momen, video, ucapan doa, dan rekapan kehadiran uji coba sebelumnya di perangkat ini agar kembali kosong dan sinkron, klik tombol di bawah ini.
+                  Jika Anda baru saja melakukan <strong>"Setup Database Ulang"</strong> di Google Spreadsheet atau ingin menghapus seluruh foto momen, video, dan ucapan doa uji coba sebelumnya di perangkat ini agar kembali kosong dan sinkron, klik tombol di bawah ini.
                 </p>
               </div>
             </div>
@@ -1761,17 +1261,6 @@ export function Admin({ setActivePage }) {
             </div>
           </div>
         </div>
-      )}
-
-      {/* MODAL QR CODE TAMU */}
-      {selectedGuestQr && (
-        <QRGeneratorModal
-          isOpen={!!selectedGuestQr}
-          onClose={() => setSelectedGuestQr(null)}
-          value={selectedGuestQr.value}
-          title={selectedGuestQr.title}
-          subtitle={selectedGuestQr.subtitle}
-        />
       )}
     </div>
   );

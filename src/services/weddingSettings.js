@@ -37,7 +37,7 @@ export const DEFAULT_WEDDING_SETTINGS = {
   venueAddress: 'Jl. Asia Afrika Senayan, Gelora, Jakarta Pusat',
   akadTime: '08:00 - 10:00 WIB',
   receptionTime: '11:00 - 14:00 WIB',
-  welcomeMessage: 'Selamat datang di Buku Tamu Digital & Live Momen Pernikahan kami. Kehadiran dan doa restu Anda adalah anugerah terindah bagi kami.',
+  welcomeMessage: 'Bagikan momen terbaik dan doa restu terbaik Anda untuk hari bahagia kami.',
   adminPin: '1234',
   photographerPin: '8888',
   enableGuestUpload: true,
@@ -258,9 +258,8 @@ export function getWhatsAppShareText(settings) {
   const current = settings || getWeddingSettings();
   const link = getShareableWeddingUrl(current);
   return `💍 The Wedding of ${current.coupleTitle || 'Cecep & Memey'} 💍\n\n` +
-    `Buku Tamu Digital & Live Momen Pernikahan:\n` +
-    `✨ Check-in Barcode Tamu\n` +
-    `💌 Kirim Doa & Rekam Voice Note\n` +
-    `📸 Bagikan & Tonton Galeri Foto Realtime\n\n` +
+    `Live Momen & Doa Restu Pernikahan:\n` +
+    `📸 Bagikan & Tonton Galeri Foto & Video Realtime\n` +
+    `💌 Kirim Doa & Rekam Voice Note\n\n` +
     `Silakan buka tautan di bawah ini:\n${link}`;
 }

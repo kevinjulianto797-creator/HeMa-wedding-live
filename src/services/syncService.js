@@ -1,21 +1,16 @@
 import {
-  getPendingCheckins,
-  markCheckinSynced,
   getPendingWishes,
   markWishSynced,
   getPendingMoments,
   markMomentSynced,
   mergeCloudMoments,
   mergeCloudWishes,
-  mergeCloudCheckins,
 } from './db';
 import { 
-  syncCheckinToGoogle, 
   syncWishToGoogle, 
   syncMediaToGoogle,
   pullCloudData 
 } from './googleSync';
-import { mergeCloudGuests } from './guestService';
 import { getWeddingSettings, saveWeddingSettings } from './weddingSettings';
 
 class SyncService {
@@ -49,12 +44,12 @@ class SyncService {
 
       window.addEventListener('wedding-url-webhook-detected', () => {
         if (this.isOnline) {
-          console.log('🔗 [SyncService] Webhook URL terdeteksi dari link tamu! Menarik data cloud sekarang...');
+          console.log('🔗 [SyncService] Webhook URL terdeteksi dari link! Menarik data cloud sekarang...');
           this.pullFromCloud();
         }
       });
 
-      // Polling berkala setiap 5 detik untuk menarik foto, ucapan, dan checkin baru dari Google Sheets & Drive
+      // Polling berkala setiap 5 detik untuk menarik foto & ucapan baru dari Google Sheets & Drive
       setInterval(() => {
         if (this.isOnline && !this.isSyncing) {
           this.pullFromCloud();
@@ -77,20 +72,18 @@ class SyncService {
 
   async getPendingCount() {
     try {
-      const [checkins, wishes, moments] = await Promise.all([
-        getPendingCheckins(),
+      const [wishes, moments] = await Promise.all([
         getPendingWishes(),
         getPendingMoments(),
       ]);
       return {
-        checkins: checkins.length,
         wishes: wishes.length,
         moments: moments.length,
-        total: checkins.length + wishes.length + moments.length,
+        total: wishes.length + moments.length,
       };
     } catch (e) {
       console.error('Error getting pending count:', e);
-      return { checkins: 0, wishes: 0, moments: 0, total: 0 };
+      return { wishes: 0, moments: 0, total: 0 };
     }
   }
 
@@ -101,19 +94,7 @@ class SyncService {
     this.notifyListeners();
 
     try {
-      // 1. Sync pending check-ins to Cloud/Google Sheets
-      const pendingCheckins = await getPendingCheckins();
-      for (const item of pendingCheckins) {
-        try {
-          console.log(`[SyncService] Mengirim antrean checkin: ${item.guestName}`);
-          await syncCheckinToGoogle(item);
-          await markCheckinSynced(item.id);
-        } catch (errCheckin) {
-          console.warn('Gagal sync checkin:', errCheckin);
-        }
-      }
-
-      // 2. Sync pending wishes (text & voice note) to Cloud/Google Sheets & Drive
+      // 1. Sync pending wishes (text & voice note) to Cloud/Google Sheets & Drive
       const pendingWishes = await getPendingWishes();
       for (const item of pendingWishes) {
         try {
@@ -125,7 +106,7 @@ class SyncService {
         }
       }
 
-      // 3. Sync pending moments (photos/videos) to Google Drive & Sheets
+      // 2. Sync pending moments (photos/videos) to Google Drive & Sheets
       const pendingMoments = await getPendingMoments();
       for (const item of pendingMoments) {
         try {
@@ -148,7 +129,7 @@ class SyncService {
     }
   }
 
-  // 4. Tarik data terbaru dari Cloud (Google Sheets & Drive) agar foto tamu di HP langsung masuk ke Laptop
+  // 3. Tarik data terbaru dari Cloud (Google Sheets & Drive) agar foto & ucapan langsung sinkron
   async pullFromCloud() {
     try {
       const cloudData = await pullCloudData();
@@ -185,18 +166,6 @@ class SyncService {
       if (Array.isArray(cloudData.wishes)) {
         const addedWishes = await mergeCloudWishes(cloudData.wishes);
         if (addedWishes > 0) hasNewData = true;
-      }
-
-      // D. Sinkronisasi Kehadiran Check-In
-      if (Array.isArray(cloudData.checkins)) {
-        const addedCheckins = await mergeCloudCheckins(cloudData.checkins);
-        if (addedCheckins > 0) hasNewData = true;
-      }
-
-      // E. Sinkronisasi Master Tamu Undangan
-      if (Array.isArray(cloudData.guests)) {
-        const addedGuests = await mergeCloudGuests(cloudData.guests);
-        if (addedGuests > 0) hasNewData = true;
       }
 
       if (hasNewData) {

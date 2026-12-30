@@ -75,7 +75,7 @@ export function Home({ setActivePage }) {
 
           <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
             {settings.welcomeMessage ||
-              'Selamat datang di Buku Tamu Digital & Live Momen Pernikahan kami. Kehadiran dan doa restu Anda adalah anugerah terindah bagi kami.'}
+              'Bagikan momen terbaik dan doa restu terbaik Anda untuk hari bahagia kami.'}
           </p>
 
           {/* Event Details Pill */}
