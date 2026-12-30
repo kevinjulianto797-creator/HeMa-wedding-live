@@ -305,6 +305,13 @@ export async function clearAllEventData() {
   return true;
 }
 
+export async function deleteMomentById(id) {
+  const db = await initDB();
+  await db.delete('moments', id);
+  window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
+  return true;
+}
+
 export async function clearPendingDrafts() {
   const db = await initDB();
   const moments = await db.getAll('moments');

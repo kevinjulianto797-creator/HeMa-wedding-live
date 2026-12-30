@@ -18,18 +18,20 @@ import {
 import { getWeddingSettings, saveWeddingSettings } from './weddingSettings';
 
 const RESUMABLE_THRESHOLD_BYTES = 12 * 1024 * 1024; // >= 12 MB uses Direct Google Drive Resumable Upload
+const STUCK_LOCK_MS = 45000; // Auto-release stuck upload lock after 45s
 
 class SyncService {
   constructor() {
     this.isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
     this.isSyncing = false;
+    this.isPulling = false;
+    this.syncStartedAt = 0;
     this.listeners = new Set();
 
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
         this.isOnline = true;
         this.notifyListeners();
-        console.log('📡 [SyncService] Online kembali! Melanjutkan antrean upload...');
         this.syncAll();
       });
 
@@ -38,9 +40,8 @@ class SyncService {
         this.notifyListeners();
       });
 
-      // Auto-sync on launch so pending uploads resume automatically when user re-opens web
       if (this.isOnline) {
-        setTimeout(() => this.syncAll(), 2000);
+        setTimeout(() => this.syncAll(), 1500);
       }
 
       window.addEventListener('wedding-settings-updated', () => {
@@ -51,12 +52,12 @@ class SyncService {
         if (this.isOnline) this.pullFromCloud();
       });
 
-      // Realtime polling every 6 seconds
+      // Separate polling loop so GET_ALL never blocks uploads
       setInterval(() => {
-        if (this.isOnline && !this.isSyncing) {
+        if (this.isOnline && !this.isPulling && !this.isSyncing) {
           this.pullFromCloud();
         }
-      }, 6000);
+      }, 7000);
     }
   }
 
@@ -82,6 +83,16 @@ class SyncService {
     }
   }
 
+  emitToast(type, message) {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('wedding-upload-toast', {
+          detail: { type, message },
+        })
+      );
+    }
+  }
+
   async getPendingCount() {
     try {
       const [wishes, moments] = await Promise.all([
@@ -101,7 +112,7 @@ class SyncService {
   async syncMoment(item) {
     const gSettings = getGoogleSettings();
     if (!gSettings.sheetsWebhookUrl || !gSettings.sheetsWebhookUrl.startsWith('http')) {
-      throw new Error('Webhook Google Apps Script belum diatur di menu Admin.');
+      throw new Error('URL Apps Script belum diatur di menu Admin (Integrasi Google).');
     }
 
     const fileSize = item.fileBlob?.size || item.fileSize || 0;
@@ -125,36 +136,61 @@ class SyncService {
         clearBlob: true,
         driveUrl: done.driveUrl,
         driveFileId: fileId,
+        audioDriveUrl: done.audioDriveUrl,
       });
       this.emitProgress(item.id, 100, 'synced');
+      this.emitToast('success', 'Video berhasil terkirim ke Google Drive!');
       return;
     }
 
-    // Standard Base64 upload (framed photo / boomerang / small video < 12MB)
+    // Standard upload (framed photo / boomerang / small video < 12MB)
     await updateMomentFields(item.id, { uploadStatus: 'uploading', uploadError: '' });
-    this.emitProgress(item.id, 30, 'uploading');
-    await syncMediaToGoogle(item);
-    await markMomentSynced(item.id, { clearBlob: item.type === 'video' });
+    this.emitProgress(item.id, 25, 'uploading');
+    window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
+
+    const res = await syncMediaToGoogle(item);
+    await markMomentSynced(item.id, {
+      clearBlob: item.type === 'video',
+      driveUrl: res.driveUrl || undefined,
+      driveFileId: res.fileId || undefined,
+      audioDriveUrl: res.audioDriveUrl || undefined,
+    });
     this.emitProgress(item.id, 100, 'synced');
+    this.emitToast('success', 'Momen berhasil terkirim ke Google Drive!');
   }
 
-  async syncAll() {
-    if (this.isSyncing || !this.isOnline) return;
+  async syncAll({ force = false } = {}) {
+    if (!this.isOnline) {
+      if (force) this.emitToast('error', 'Tidak ada koneksi internet. Momen tersimpan aman & akan dikirim saat online.');
+      return;
+    }
+
+    // Release stuck lock if an old request somehow lingered beyond STUCK_LOCK_MS
+    if (this.isSyncing) {
+      if (force || Date.now() - this.syncStartedAt > STUCK_LOCK_MS) {
+        this.isSyncing = false;
+      } else {
+        return;
+      }
+    }
 
     const gSettings = getGoogleSettings();
     const hasWebhook = Boolean(gSettings.sheetsWebhookUrl && gSettings.sheetsWebhookUrl.startsWith('http'));
 
     this.isSyncing = true;
+    this.syncStartedAt = Date.now();
     this.notifyListeners();
 
     try {
-      // If webhook isn't configured yet, immediately mark pending items as 'error' instead of spinning forever
       if (!hasWebhook) {
         const pendingMoments = await getPendingMoments();
         for (const item of pendingMoments) {
           const msg = 'URL Apps Script belum diatur di menu Admin (Integrasi Google).';
           await updateMomentFields(item.id, { uploadStatus: 'error', uploadError: msg });
           this.emitProgress(item.id, 0, 'error', msg);
+        }
+        if (force && pendingMoments.length > 0) {
+          this.emitToast('error', 'URL Apps Script belum diatur di menu Admin.');
         }
         window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
         return;
@@ -173,18 +209,28 @@ class SyncService {
 
       // 2. Pending moments (framed photos, boomerang, & resumable videos)
       const pendingMoments = await getPendingMoments();
+      let successCount = 0;
+      let failCount = 0;
       for (const item of pendingMoments) {
         try {
           await this.syncMoment(item);
+          successCount += 1;
+          // Refresh UI immediately after each item finishes!
+          window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
         } catch (errMedia) {
+          failCount += 1;
           const msg = errMedia?.message || 'Gagal mengunggah, coba lagi.';
           console.warn('Gagal sync media:', errMedia);
           await updateMomentFields(item.id, { uploadStatus: 'error', uploadError: msg });
-          this.emitProgress(item.id, item.uploadProgress || 0, 'error', msg);
+          this.emitProgress(item.id, 0, 'error', msg);
+          window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
         }
       }
 
-      await this.pullFromCloud();
+      if (force && pendingMoments.length > 0 && failCount > 0 && successCount === 0) {
+        this.emitToast('error', 'Upload gagal. Lihat pesan merah di bawah untuk detail.');
+      }
+
       window.dispatchEvent(new CustomEvent('wedding-sync-completed'));
     } catch (error) {
       console.error('❌ [SyncService] Gagal saat sinkronisasi:', error);
@@ -192,9 +238,14 @@ class SyncService {
       this.isSyncing = false;
       this.notifyListeners();
     }
+
+    // Pull cloud updates asynchronously (does NOT hold upload lock!)
+    this.pullFromCloud();
   }
 
   async pullFromCloud() {
+    if (this.isPulling || !this.isOnline) return;
+    this.isPulling = true;
     try {
       const cloudData = await pullCloudData();
       if (!cloudData || cloudData.status !== 'success') return;
@@ -234,6 +285,8 @@ class SyncService {
       }
     } catch (e) {
       console.warn('SyncService pullFromCloud error:', e);
+    } finally {
+      this.isPulling = false;
     }
   }
 }

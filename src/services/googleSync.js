@@ -3,6 +3,45 @@
 const SETTINGS_KEY = 'hema_google_settings';
 const ENV_WEBHOOK_URL = (import.meta.env?.VITE_GOOGLE_WEBHOOK_URL || '').trim();
 const RESUMABLE_CHUNK_SIZE = 5 * 1024 * 1024; // 5 MB (multiple of 256 KB, required by Google Drive)
+const UPLOAD_TIMEOUT_MS = 35000; // 35s strict timeout for standard uploads
+const PULL_TIMEOUT_MS = 15000; // 15s strict timeout for cloud polling
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = UPLOAD_TIMEOUT_MS, label = 'Permintaan') {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error(`Waktu ${label} habis (${Math.round(timeoutMs / 1000)} detik). Periksa sinyal atau versi Web App Apps Script.`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function parseAppsScriptPostResponse(res) {
+  const text = await res.text().catch(() => '');
+  if (!text) return { status: 'success' };
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // HTML response usually means wrong URL, permissions not "Anyone", or login page
+    if (text.includes('ServiceLogin') || text.includes('accounts.google.com')) {
+      throw new Error('Akses Apps Script ditolak. Pastikan "Who has access" diset ke "Siapa saja (Anyone)".');
+    }
+    throw new Error('Balasan Google Apps Script tidak valid. Pastikan memakai URL Web App (/exec).');
+  }
+  if (json.status === 'unknown_action') {
+    throw new Error('Kode Apps Script versi lama. Salin ulang google-apps-script.js lalu Deploy Versi Baru.');
+  }
+  if (json.status === 'error') {
+    throw new Error(json.message || 'Google Apps Script mengembalikan error.');
+  }
+  return json;
+}
 
 export function hasEnvGoogleWebhook() {
   return Boolean(ENV_WEBHOOK_URL && ENV_WEBHOOK_URL.startsWith('http'));
@@ -72,12 +111,17 @@ export async function syncWishToGoogle(wish) {
     audioBase64,
   };
 
-  await fetch(settings.sheetsWebhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    mode: 'no-cors',
-  });
+  const res = await fetchWithTimeout(
+    settings.sheetsWebhookUrl,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    },
+    UPLOAD_TIMEOUT_MS,
+    'kirim ucapan'
+  );
+  await parseAppsScriptPostResponse(res);
 
   addAuditLog('WISH', `Ucapan dari ${wish.senderName} disinkronkan.`);
   return { success: true };
@@ -138,15 +182,25 @@ export async function syncMediaToGoogle(moment) {
     audioDuration: Number(moment.audioDuration || 0),
   };
 
-  await fetch(settings.sheetsWebhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    mode: 'no-cors',
-  });
+  const res = await fetchWithTimeout(
+    settings.sheetsWebhookUrl,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    },
+    UPLOAD_TIMEOUT_MS,
+    'upload momen'
+  );
+  const json = await parseAppsScriptPostResponse(res);
 
-  addAuditLog('MEDIA', `Momen (${moment.type}) dari ${moment.uploaderName} dikirim ke Google Drive.`);
-  return { success: true };
+  addAuditLog('MEDIA', `Momen (${moment.type}) dari ${moment.uploaderName} berhasil disimpan di Google Drive.`);
+  return {
+    success: true,
+    driveUrl: json.driveUrl || '',
+    fileId: json.fileId || '',
+    audioDriveUrl: json.audioDriveUrl || '',
+  };
 }
 
 // 3. Direct Google Drive Resumable Upload (for large videos up to 5 min)
@@ -327,18 +381,24 @@ export async function completeResumableUpload(moment, fileId) {
     audioDuration: Number(moment.audioDuration || 0),
   };
 
-  await fetch(settings.sheetsWebhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    mode: 'no-cors',
-  });
+  const res = await fetchWithTimeout(
+    settings.sheetsWebhookUrl,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    },
+    20000,
+    'konfirmasi upload video'
+  );
+  const json = await parseAppsScriptPostResponse(res);
 
   addAuditLog('VIDEO', `Video "${moment.uploaderName}" berhasil di-upload ke Google Drive.`);
   return {
     success: true,
-    driveUrl: `https://drive.google.com/file/d/${fileId}/preview`,
+    driveUrl: json.driveUrl || `https://drive.google.com/file/d/${fileId}/preview`,
     fileId,
+    audioDriveUrl: json.audioDriveUrl || '',
   };
 }
 
@@ -442,9 +502,12 @@ export async function pullCloudData() {
 
   try {
     const sep = settings.sheetsWebhookUrl.includes('?') ? '&' : '?';
-    const res = await fetch(`${settings.sheetsWebhookUrl}${sep}action=GET_ALL`, {
-      method: 'GET',
-    });
+    const res = await fetchWithTimeout(
+      `${settings.sheetsWebhookUrl}${sep}action=GET_ALL`,
+      { method: 'GET' },
+      PULL_TIMEOUT_MS,
+      'sinkron data'
+    );
     if (!res.ok) return null;
     return await res.json();
   } catch (err) {

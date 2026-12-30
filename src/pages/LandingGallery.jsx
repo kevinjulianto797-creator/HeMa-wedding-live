@@ -22,6 +22,8 @@ import {
   Check,
   MessageCircle,
   AlertCircle,
+  Loader2,
+  Trash2,
 } from 'lucide-react';
 import { CaptureFlowModal } from '../components/CaptureFlowModal';
 import { AudioPlayer } from '../components/AudioPlayer';
@@ -31,7 +33,7 @@ import {
   getCleanCoupleUrl,
   getWhatsAppShareText,
 } from '../services/weddingSettings';
-import { getAllMoments, updateMomentLikes } from '../services/db';
+import { getAllMoments, updateMomentLikes, deleteMomentById } from '../services/db';
 import {
   getDeviceId,
   getLikedMomentIds,
@@ -56,6 +58,10 @@ export function LandingGallery({ setActivePage }) {
   const [shareItem, setShareItem] = useState(null); // opens Share Sheet (with Download!)
   const [copiedLink, setCopiedLink] = useState(false);
   const [uploadProgressMap, setUploadProgressMap] = useState({});
+  const [isRetryingUpload, setIsRetryingUpload] = useState(false);
+  const [isSyncingGlobal, setIsSyncingGlobal] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [toast, setToast] = useState(null); // { type: 'success' | 'error', message }
 
   const galleryRef = useRef(null);
   const tapCountRef = useRef(0);
@@ -82,22 +88,70 @@ export function LandingGallery({ setActivePage }) {
         return { ...prev, [momentId]: { progress: progress || 0, status, error: error || '' } };
       });
     };
+    const handleToast = (e) => {
+      const { type, message } = e.detail || {};
+      if (!message) return;
+      setToast({ type: type || 'success', message });
+      setTimeout(() => setToast(null), 4000);
+    };
 
     const unsubscribe = syncService.subscribe((status) => {
       setIsOnline(status.isOnline);
+      setIsSyncingGlobal(status.isSyncing);
     });
 
     window.addEventListener('wedding-settings-updated', handleSettingsUpdate);
     window.addEventListener('wedding-sync-completed', handleSyncComplete);
     window.addEventListener('wedding-upload-progress', handleProgress);
+    window.addEventListener('wedding-upload-toast', handleToast);
 
     return () => {
       unsubscribe();
       window.removeEventListener('wedding-settings-updated', handleSettingsUpdate);
       window.removeEventListener('wedding-sync-completed', handleSyncComplete);
       window.removeEventListener('wedding-upload-progress', handleProgress);
+      window.removeEventListener('wedding-upload-toast', handleToast);
     };
   }, []);
+
+  // Live elapsed timer while actively uploading
+  useEffect(() => {
+    if (!isSyncingGlobal) {
+      setElapsedSeconds(0);
+      return;
+    }
+    setElapsedSeconds(0);
+    const id = setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isSyncingGlobal]);
+
+  const handleRetryUploads = async () => {
+    setIsRetryingUpload(true);
+    try {
+      await syncService.syncAll({ force: true });
+      await loadMoments();
+    } finally {
+      setIsRetryingUpload(false);
+    }
+  };
+
+  const handleDeleteMoment = async (item, e) => {
+    if (e) e.stopPropagation();
+    const ok = window.confirm(`Hapus momen dari "${item.uploaderName}"?`);
+    if (!ok) return;
+    await deleteMomentById(item.id);
+    if (lightboxMoment && lightboxMoment.id === item.id) {
+      setLightboxMoment(null);
+    }
+    setUploadProgressMap((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+    await loadMoments();
+  };
 
   const loadMoments = async () => {
     try {
@@ -357,65 +411,128 @@ export function LandingGallery({ setActivePage }) {
 
       {/* ========== GALLERY SECTION ========== */}
       <section ref={galleryRef} className="max-w-lg mx-auto px-4 pt-4 pb-16 space-y-5">
-        {/* Upload Error / Pending Banner (never spins forever!) */}
+        {/* Status Toast */}
+        {toast && (
+          <div
+            className={`fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-sm w-[92vw] px-4 py-3 rounded-2xl border shadow-2xl backdrop-blur-md text-xs font-semibold flex items-center gap-2 ${
+              toast.type === 'success'
+                ? 'bg-emerald-950/95 border-emerald-400/50 text-emerald-200'
+                : 'bg-rose-950/95 border-rose-400/50 text-rose-200'
+            }`}
+          >
+            {toast.type === 'success' ? (
+              <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            )}
+            <span className="flex-1">{toast.message}</span>
+            <button type="button" onClick={() => setToast(null)} className="opacity-70 hover:opacity-100">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Upload Failed Banner (clear reason + Retry + Delete!) */}
         {errorMoments.length > 0 && (
-          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/35 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="flex items-center gap-2 font-semibold text-rose-200">
+          <div className="p-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/40 space-y-2.5">
+            <div className="flex items-start justify-between gap-2 text-xs">
+              <span className="flex items-center gap-2 font-bold text-rose-200">
                 <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                <span>{errorMoments.length} momen belum terkirim</span>
+                <span>Gagal mengirim {errorMoments.length} momen</span>
               </span>
-              <button
-                type="button"
-                onClick={() => syncService.syncAll()}
-                className="text-[11px] font-bold text-gold-400 underline shrink-0"
-              >
-                Coba Lagi
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isRetryingUpload || isSyncingGlobal}
+                  onClick={handleRetryUploads}
+                  className="px-2.5 py-1 rounded-lg bg-gold-500 hover:bg-gold-400 disabled:opacity-50 text-navy-950 text-[11px] font-bold flex items-center gap-1 transition"
+                >
+                  {(isRetryingUpload || isSyncingGlobal) ? (
+                    <>
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <span>Mengirim...</span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Coba Lagi</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteMoment(errorMoments[0])}
+                  className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 border border-rose-400/30 transition"
+                  title="Hapus momen yang gagal"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
-            <p className="text-[11px] text-rose-200/80 leading-relaxed">
+            <p className="text-[11px] text-rose-200/85 leading-relaxed">
               {uploadProgressMap[errorMoments[0].id]?.error || errorMoments[0].uploadError || 'Periksa koneksi internet atau pengaturan URL Apps Script di menu Admin.'}
             </p>
           </div>
         )}
 
+        {/* Active Uploading / Pending Queue Banner (animated bar + elapsed timer + Delete!) */}
         {uploadingMoments.length > 0 && (
-          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-2 font-semibold text-amber-200">
-                <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>
-                  {isOnline
-                    ? `Mengirim ${uploadingMoments.length} momen ke Google Drive...`
-                    : `${uploadingMoments.length} momen menunggu sinyal`}
+          <div className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-500/35 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-2 font-semibold text-amber-200 min-w-0">
+                {isOnline && (isSyncingGlobal || isRetryingUpload) ? (
+                  <Loader2 className="w-4 h-4 text-gold-400 animate-spin shrink-0" />
+                ) : (
+                  <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                )}
+                <span className="truncate">
+                  {!isOnline
+                    ? `${uploadingMoments.length} momen menunggu sinyal`
+                    : (isSyncingGlobal || isRetryingUpload)
+                    ? `Mengirim ${uploadingMoments.length} momen... (${elapsedSeconds}d / 35d)`
+                    : `${uploadingMoments.length} momen dalam antrean`}
                 </span>
               </span>
-              {isOnline && (
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isOnline && (
+                  <button
+                    type="button"
+                    disabled={isRetryingUpload}
+                    onClick={handleRetryUploads}
+                    className="px-2.5 py-1 rounded-lg bg-gold-500 hover:bg-gold-400 disabled:opacity-60 text-navy-950 text-[11px] font-bold flex items-center gap-1 transition"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${(isRetryingUpload || isSyncingGlobal) ? 'animate-spin' : ''}`} />
+                    <span>{(isRetryingUpload || isSyncingGlobal) ? 'Kirim...' : 'Coba Lagi'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => syncService.syncAll()}
-                  className="text-[11px] font-bold text-gold-400 underline"
+                  onClick={() => handleDeleteMoment(uploadingMoments[0])}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-rose-500/40 text-amber-100 hover:text-white border border-white/15 transition"
+                  title="Batalkan & hapus momen ini"
                 >
-                  Coba Lagi
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
-              )}
+              </div>
             </div>
-            {uploadingMoments.map((pm) => {
-              const pct = uploadProgressMap[pm.id]?.progress || pm.uploadProgress || 0;
-              return pct > 0 ? (
-                <div key={pm.id} className="space-y-1">
-                  <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gold-400 transition-all duration-300"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <p className="text-[10px] text-amber-200/80 font-mono">
-                    {pm.uploaderName} • {pct}% terunggah
-                  </p>
-                </div>
-              ) : null;
-            })}
+
+            {isOnline && (isSyncingGlobal || isRetryingUpload) && (
+              <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gold-400 transition-all duration-500"
+                  style={{
+                    width: `${Math.min(
+                      95,
+                      Math.max(
+                        uploadProgressMap[uploadingMoments[0].id]?.progress || 0,
+                        Math.round((elapsedSeconds / 35) * 100) + 12
+                      )
+                    )}%`,
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -643,6 +760,16 @@ export function LandingGallery({ setActivePage }) {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {(!lightboxMoment.synced || lightboxMoment.deviceId === myDeviceId) && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleDeleteMoment(lightboxMoment, e)}
+                    className="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 border border-rose-400/30 transition"
+                    title="Hapus Momen"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={(e) => handleToggleLike(lightboxMoment, e)}
