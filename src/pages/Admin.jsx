@@ -181,7 +181,7 @@ export function Admin({ setActivePage }) {
     if (!shareQrDataUrl) return;
     const a = document.createElement('a');
     a.href = shareQrDataUrl;
-    a.download = `QR-Akses-Tamu-${weddingForm.groomName || 'Pernikahan'}.png`;
+    a.download = `QR-Berbagi-Momen-${weddingForm.groomName || 'Pernikahan'}.png`;
     a.click();
   };
 
@@ -196,13 +196,13 @@ export function Admin({ setActivePage }) {
     const initials = weddingForm.initials || 'W';
     const dateText = weddingForm.weddingDateFormatted || 'Hari Bahagia';
     const venueText = weddingForm.venueName || 'Lokasi Acara';
-    const url = getShareableWeddingUrl(weddingForm);
+    const url = getCleanCoupleUrl(weddingForm);
 
     printWindow.document.write(`
       <!DOCTYPE html>
       <html lang="id">
         <head>
-          <title>Barcode Akses Tamu - ${coupleTitle}</title>
+          <title>Barcode Berbagi Momen - ${coupleTitle}</title>
           <meta charset="utf-8" />
           <style>
             @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
@@ -295,8 +295,8 @@ export function Admin({ setActivePage }) {
             }
             .url {
               font-family: monospace;
-              font-size: 10px;
-              color: #94a3b8;
+              font-size: 11px;
+              color: #64748b;
               margin-top: 12px;
               word-break: break-all;
             }
@@ -317,10 +317,10 @@ export function Admin({ setActivePage }) {
             <div class="inner-border">
               <div class="monogram">${initials}</div>
               <h1 class="title">${coupleTitle}</h1>
-              <p class="subtitle">Buku Tamu Digital, Ucapan Doa & Galeri Momen Live</p>
+              <p class="subtitle">Berbagi Momen, Ucapan Doa & Voice Note Live</p>
               
               <div class="qr-wrapper">
-                <img src="${shareQrDataUrl}" alt="QR Barcode Akses Tamu" />
+                <img src="${shareQrDataUrl}" alt="QR Barcode Berbagi Momen" />
               </div>
               
               <div>
@@ -812,7 +812,7 @@ export function Admin({ setActivePage }) {
           </div>
 
           <p className="text-xs text-slate-600 leading-relaxed">
-            Tautan dan Barcode di bawah ini otomatis menyematkan nama pengantin <strong>{weddingForm.groomName || 'Cecep'} & {weddingForm.brideName || 'Memey'}</strong>. Tamu dapat scan barcode langsung di meja resepsionis atau buka link yang dikirimkan via WhatsApp.
+            Tautan dan Barcode di bawah ini otomatis menyematkan nama pengantin <strong>{weddingForm.groomName || 'Cecep'} & {weddingForm.brideName || 'Memey'}</strong>. Scan barcode atau buka link yang dibagikan untuk mengirim ucapan doa & foto/video momen secara live.
           </p>
 
           {/* QR Code Barcode Box Preview */}
@@ -830,7 +830,7 @@ export function Admin({ setActivePage }) {
                 </div>
               )}
               <span className="text-[10px] font-bold text-navy-900 mt-2 block tracking-wider uppercase">
-                Barcode Akses Tamu
+                Barcode Berbagi Momen
               </span>
             </div>
 
@@ -840,7 +840,7 @@ export function Admin({ setActivePage }) {
                   Barcode Cetak Meja / Standee & Unduh PDF
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  Cetak dan pajang di meja penerima tamu agar undangan dapat langsung memindai QR code ini dengan kamera HP untuk masuk ke buku tamu digital, mengirim ucapan doa, serta membagikan momen foto/video live ke layar proyektor.
+                  Cetak dan pajang di area acara agar siapa saja bisa langsung memindai QR code ini dengan kamera HP untuk mengirim ucapan doa, voice note, serta membagikan momen foto/video live.
                 </p>
               </div>
 
@@ -866,10 +866,10 @@ export function Admin({ setActivePage }) {
             </div>
           </div>
 
-          {/* Box 1: Tautan Akses Tamu & Barcode (Pendek & Otomatis Terhubung) */}
+          {/* Box 1: Tautan Otomatis Sinkron Database */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold text-navy-950 flex items-center gap-1.5">
-              <span>🔗 Tautan Akses Tamu & Barcode (Otomatis Sinkron Database):</span>
+              <span>🔗 Tautan Berbagi Momen (Otomatis Sinkron Database):</span>
             </span>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2 overflow-hidden">
               <span className="text-xs font-mono text-navy-950 truncate">
@@ -926,6 +926,9 @@ export function Admin({ setActivePage }) {
                 )}
               </button>
             </div>
+            <p className="text-[10px] text-slate-400">
+              Barcode cetak otomatis menampilkan tautan pendek ini. Jika ingin QR & link WhatsApp tanpa kode <code className="font-mono">?s=...</code>, tambahkan Environment Variable <code className="font-mono">VITE_GOOGLE_WEBHOOK_URL</code> di Vercel.
+            </p>
           </div>
 
           <button
@@ -950,7 +953,7 @@ export function Admin({ setActivePage }) {
                   Integrasi Otomatis Google Sheets & Drive
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Sinkronisasi buku tamu, ucapan & doa, voice note, foto & video langsung ke Google Spreadsheet & Google Drive Anda.
+                  Sinkronisasi ucapan & doa, voice note, foto & video langsung ke Google Spreadsheet & Google Drive Anda.
                 </p>
               </div>
               {googleSaveSuccess && (

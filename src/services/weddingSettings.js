@@ -212,21 +212,38 @@ export function saveWeddingSettings(newSettings) {
   }
 }
 
-// Tautan pendek dan elegan: https://wedding-live.hemanet.my.id/#/Groom&Bride?s=ScriptId
-export function getShareableWeddingUrl(settings) {
+function buildCoupleSlug(settings) {
   const current = settings || getWeddingSettings();
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://wedding-live.hemanet.my.id';
   const groom = (current.groomName || 'Cecep').trim();
   const bride = (current.brideName || 'Memey').trim();
-  const coupleSlug = `${groom}&${bride}`;
+  const cleanPart = (name) => encodeURIComponent(name.replace(/\s+/g, '-'));
+  return `${cleanPart(groom)}&${cleanPart(bride)}`;
+}
 
-  // Ambil scriptId singkat dari sheetsWebhookUrl (misal: AKfycb...)
+// Tautan cantik pendek murni: https://wedding-live.hemanet.my.id/Groom&Bride
+export function getCleanCoupleUrl(settings) {
+  const current = settings || getWeddingSettings();
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://wedding-live.hemanet.my.id';
+  return `${origin}/${buildCoupleSlug(current)}`;
+}
+
+// Tautan untuk scan QR & bagikan:
+// - Jika VITE_GOOGLE_WEBHOOK_URL diset di Vercel -> pakai URL pendek murni (/Groom&Bride)
+// - Jika belum diset -> sematkan ?s=ScriptId agar HP baru yang scan tetap otomatis tersambung ke Spreadsheet
+export function getShareableWeddingUrl(settings) {
+  const current = settings || getWeddingSettings();
+  const baseUrl = getCleanCoupleUrl(current);
+  const envWebhook = (import.meta.env?.VITE_GOOGLE_WEBHOOK_URL || '').trim();
+  if (envWebhook && envWebhook.startsWith('http')) {
+    return baseUrl;
+  }
+
   let scriptId = '';
   try {
     const rawGoogle = localStorage.getItem('hema_google_settings');
     if (rawGoogle) {
       const parsedGoogle = JSON.parse(rawGoogle);
-      const url = parsedGoogle.sheetsWebhookUrl || '';
+      const url = (parsedGoogle.sheetsWebhookUrl || '').trim();
       const match = url.match(/\/s\/([a-zA-Z0-9_-]+)\/exec/);
       if (match && match[1]) {
         scriptId = match[1];
@@ -240,18 +257,9 @@ export function getShareableWeddingUrl(settings) {
 
   if (scriptId) {
     const paramKey = scriptId.startsWith('http') ? 'ws' : 's';
-    return `${origin}/#/${encodeURIComponent(coupleSlug)}?${paramKey}=${encodeURIComponent(scriptId)}`;
+    return `${baseUrl}?${paramKey}=${encodeURIComponent(scriptId)}`;
   }
-  return `${origin}/#/${encodeURIComponent(coupleSlug)}`;
-}
-
-// Tautan cantik murni: https://wedding-live.hemanet.my.id/#/Groom&Bride
-export function getCleanCoupleUrl(settings) {
-  const current = settings || getWeddingSettings();
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://wedding-live.hemanet.my.id';
-  const groom = (current.groomName || 'Cecep').trim();
-  const bride = (current.brideName || 'Memey').trim();
-  return `${origin}/#/${encodeURIComponent(groom)}&${encodeURIComponent(bride)}`;
+  return baseUrl;
 }
 
 export function getWhatsAppShareText(settings) {

@@ -1,19 +1,25 @@
 // Google Sheets & Drive Sync Service Bridge
 
 const SETTINGS_KEY = 'hema_google_settings';
+const ENV_WEBHOOK_URL = (import.meta.env?.VITE_GOOGLE_WEBHOOK_URL || '').trim();
+
+export function hasEnvGoogleWebhook() {
+  return Boolean(ENV_WEBHOOK_URL && ENV_WEBHOOK_URL.startsWith('http'));
+}
 
 export function getGoogleSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    return raw ? JSON.parse(raw) : {
-      sheetsWebhookUrl: '', // URL Google Apps Script Webhook
-      driveFolderId: '',
-      autoSyncToDrive: true,
-      lastSyncTimestamp: null,
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      sheetsWebhookUrl: parsed.sheetsWebhookUrl || ENV_WEBHOOK_URL || '', // URL Google Apps Script Webhook
+      driveFolderId: parsed.driveFolderId || '',
+      autoSyncToDrive: parsed.autoSyncToDrive ?? true,
+      lastSyncTimestamp: parsed.lastSyncTimestamp || null,
     };
   } catch {
     return {
-      sheetsWebhookUrl: '',
+      sheetsWebhookUrl: ENV_WEBHOOK_URL || '',
       driveFolderId: '',
       autoSyncToDrive: true,
       lastSyncTimestamp: null,

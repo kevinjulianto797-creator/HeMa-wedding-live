@@ -165,7 +165,7 @@ export function Wishes() {
       {/* Header */}
       <div className="text-center space-y-2">
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-navy-950">
-          Buku Tamu & Doa Restu
+          Ucapan & Doa Restu
         </h2>
         <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
           Tinggalkan ucapan selamat, doa terbaik, atau rekam suara Anda untuk kedua mempelai.
