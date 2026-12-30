@@ -458,7 +458,7 @@ export function Admin({ setActivePage }) {
             html, body {
               margin: 0;
               padding: 0;
-              background: #05080f;
+              background: #e2e8f0;
               font-family: 'Plus Jakarta Sans', sans-serif;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
@@ -478,7 +478,7 @@ export function Admin({ setActivePage }) {
               gap: 12px;
               color: #ffffff;
               font-size: 13px;
-              box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+              box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
               backdrop-filter: blur(8px);
             }
             .toolbar button {
@@ -498,68 +498,67 @@ export function Admin({ setActivePage }) {
               justify-content: center;
               padding: 72px 16px 32px;
             }
-            /* Physical 600mm x 1600mm scaled cleanly on screen via aspect ratio & CSS mm units */
+            /* Physical 600mm x 1600mm — Clean White Editorial Wedding Standee */
             .banner {
               width: 600mm;
               height: 1600mm;
               position: relative;
               overflow: hidden;
-              background: linear-gradient(180deg, #070B14 0%, #0A192F 52%, #070B14 100%);
-              color: #ffffff;
+              background: #FFFFFF;
+              color: #0A192F;
               display: flex;
               flex-direction: column;
-              align-items: center;
-              justify-content: space-between;
-              padding: 75mm 48mm 70mm;
             }
-            /* Responsive preview scaling on normal monitor */
-            @media screen {
-              .banner {
-                width: 600px;
-                height: 1600px;
-                padding: 75px 48px 70px;
-                box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
-              }
+            /* Top Hero Photo Zone — melts seamlessly into pure white */
+            .photo-zone {
+              position: relative;
+              width: 100%;
+              height: 620mm;
+              overflow: hidden;
+              flex-shrink: 0;
+              background: #f8fafc;
             }
             .bg-photo {
-              position: absolute;
-              inset: 0;
               width: 100%;
               height: 100%;
               object-fit: cover;
               object-position: top center;
-              opacity: 0.42;
+              display: block;
             }
-            .bg-scrim {
+            .photo-fade {
               position: absolute;
               inset: 0;
               background: linear-gradient(
                 180deg,
-                rgba(7, 11, 20, 0.65) 0%,
-                rgba(10, 25, 47, 0.78) 38%,
-                rgba(7, 11, 20, 0.94) 72%,
-                rgba(7, 11, 20, 0.98) 100%
+                rgba(255, 255, 255, 0.08) 0%,
+                rgba(255, 255, 255, 0.0) 52%,
+                rgba(255, 255, 255, 0.85) 84%,
+                #FFFFFF 100%
               );
             }
             .outer-frame {
               position: absolute;
-              inset: 22mm;
-              border: 1.5mm solid rgba(212, 175, 55, 0.65);
-              border-radius: 12mm;
+              inset: 18mm;
+              border: 1.5mm solid rgba(184, 134, 11, 0.72);
+              border-radius: 10mm;
               pointer-events: none;
+              z-index: 4;
             }
             .inner-frame {
               position: absolute;
-              inset: 27mm;
-              border: 0.5mm dashed rgba(212, 175, 55, 0.45);
-              border-radius: 9mm;
+              inset: 23mm;
+              border: 0.5mm dashed rgba(10, 25, 47, 0.22);
+              border-radius: 7mm;
               pointer-events: none;
+              z-index: 4;
             }
             .content {
               position: relative;
-              z-index: 2;
+              z-index: 3;
+              flex: 1;
               width: 100%;
-              height: 100%;
+              margin-top: -115mm;
+              padding: 0 46mm 54mm;
               display: flex;
               flex-direction: column;
               align-items: center;
@@ -570,113 +569,114 @@ export function Admin({ setActivePage }) {
               width: 34mm;
               height: 34mm;
               border-radius: 50%;
-              border: 1mm solid #D4AF37;
-              background: rgba(7, 15, 30, 0.75);
+              border: 1.2mm solid #D4AF37;
+              background: #FFFFFF;
               display: flex;
               align-items: center;
               justify-content: center;
               font-family: 'Playfair Display', serif;
               font-size: 13mm;
               font-weight: 700;
-              color: #F2D06B;
+              color: #0A192F;
               letter-spacing: 1mm;
-              margin: 0 auto 10mm;
+              margin: 0 auto 8mm;
+              box-shadow: 0 4mm 12mm rgba(10, 25, 47, 0.14);
             }
             .eyebrow {
               font-size: 7.5mm;
-              font-weight: 700;
+              font-weight: 800;
               letter-spacing: 3mm;
-              color: #F2D06B;
+              color: #B8860B;
               text-transform: uppercase;
-              margin: 0 0 8mm;
+              margin: 0 0 6mm;
             }
             .couple {
               font-family: 'Great Vibes', cursive;
               font-size: 46mm;
               line-height: 0.98;
-              color: #FFFFFF;
+              color: #0A192F;
               margin: 0;
-              text-shadow: 0 4mm 12mm rgba(0, 0, 0, 0.65);
             }
             .amp {
-              display: block;
+              display: inline-block;
               font-family: 'Playfair Display', serif;
               font-style: italic;
-              font-size: 18mm;
-              color: #F2D06B;
-              margin: 3mm 0;
+              font-size: 24mm;
+              color: #B8860B;
+              margin: 0 4mm;
+              vertical-align: middle;
             }
             .headline {
               font-family: 'Playfair Display', serif;
               font-size: 13.5mm;
               font-weight: 700;
-              color: #FFFFFF;
-              margin: 14mm 0 5mm;
+              color: #0A192F;
+              margin: 10mm 0 4mm;
               line-height: 1.25;
             }
             .subline {
-              font-size: 8.5mm;
-              color: rgba(255, 255, 255, 0.78);
-              max-width: 420mm;
+              font-size: 8.2mm;
+              color: #475569;
+              max-width: 430mm;
               margin: 0 auto;
               line-height: 1.5;
               font-style: italic;
             }
-            .divider {
-              width: 120mm;
-              height: 0.8mm;
-              background: linear-gradient(90deg, transparent, #D4AF37, transparent);
-              margin: 12mm auto;
+            .qr-section {
+              margin-top: 12mm;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
             }
             .qr-card {
               background: #FFFFFF;
-              padding: 18mm;
-              border-radius: 16mm;
-              box-shadow: 0 12mm 36mm rgba(0, 0, 0, 0.55);
-              border: 1.5mm solid #D4AF37;
+              padding: 15mm;
+              border-radius: 14mm;
+              box-shadow: 0 8mm 26mm rgba(10, 25, 47, 0.10);
+              border: 1.5mm solid #0A192F;
               display: inline-flex;
               flex-direction: column;
               align-items: center;
-              gap: 10mm;
+              gap: 9mm;
             }
             .qr-card img {
-              width: 280mm;
-              height: 280mm;
+              width: 245mm;
+              height: 245mm;
               display: block;
             }
             .scan-pill {
               background: #0A192F;
               color: #F2D06B;
-              font-size: 8.5mm;
+              font-size: 8.2mm;
               font-weight: 800;
               letter-spacing: 1.2mm;
               text-transform: uppercase;
-              padding: 5mm 14mm;
+              padding: 4.5mm 14mm;
               border-radius: 999mm;
             }
             .url-text {
               font-family: monospace;
-              font-size: 9.5mm;
+              font-size: 9.2mm;
               font-weight: 700;
-              color: #F2D06B;
-              margin-top: 10mm;
-              letter-spacing: 0.3mm;
+              color: #0A192F;
+              margin-top: 8mm;
+              letter-spacing: 0.2mm;
             }
             .steps-box {
               width: 100%;
-              background: rgba(255, 255, 255, 0.06);
-              border: 0.7mm solid rgba(212, 175, 55, 0.4);
+              background: #F8FAFC;
+              border: 0.8mm solid rgba(212, 175, 55, 0.6);
               border-radius: 12mm;
-              padding: 18mm 22mm;
+              padding: 16mm 22mm;
               text-align: left;
             }
             .steps-title {
               font-family: 'Playfair Display', serif;
-              font-size: 12mm;
+              font-size: 11.5mm;
               font-weight: 700;
-              color: #F2D06B;
+              color: #0A192F;
               text-align: center;
-              margin: 0 0 12mm;
+              margin: 0 0 11mm;
               letter-spacing: 0.8mm;
               text-transform: uppercase;
             }
@@ -684,18 +684,18 @@ export function Admin({ setActivePage }) {
               display: flex;
               align-items: center;
               gap: 10mm;
-              margin-bottom: 9mm;
+              margin-bottom: 8mm;
             }
             .step-row:last-child {
               margin-bottom: 0;
             }
             .step-num {
-              width: 18mm;
-              height: 18mm;
+              width: 17mm;
+              height: 17mm;
               border-radius: 50%;
-              background: #D4AF37;
-              color: #070F1E;
-              font-size: 9.5mm;
+              background: #0A192F;
+              color: #F2D06B;
+              font-size: 9mm;
               font-weight: 800;
               display: flex;
               align-items: center;
@@ -703,55 +703,65 @@ export function Admin({ setActivePage }) {
               flex-shrink: 0;
             }
             .step-text {
-              font-size: 9mm;
-              color: #F8FAFC;
+              font-size: 8.6mm;
+              color: #1E293B;
               line-height: 1.4;
             }
             .step-text strong {
-              color: #FDE68A;
+              color: #0A192F;
+            }
+            .divider {
+              width: 120mm;
+              height: 0.8mm;
+              background: linear-gradient(90deg, transparent, #D4AF37, transparent);
+              margin: 0 auto 8mm;
             }
             .footer-note {
-              font-size: 7.5mm;
-              color: rgba(255, 255, 255, 0.72);
-              margin: 0 0 6mm;
-              letter-spacing: 0.4mm;
+              font-size: 7.2mm;
+              color: #64748B;
+              margin: 0 0 5mm;
+              letter-spacing: 0.3mm;
             }
             .hashtag {
-              font-size: 10.5mm;
+              font-size: 10mm;
               font-weight: 800;
-              color: #F2D06B;
+              color: #B8860B;
               letter-spacing: 0.8mm;
-              margin: 0 0 5mm;
+              margin: 0 0 4mm;
             }
             .event-meta {
               font-size: 7.8mm;
-              color: rgba(255, 255, 255, 0.82);
+              color: #334155;
               margin: 0;
               line-height: 1.5;
             }
 
-            /* Screen preview overrides (1mm = 1px so 60x160 cm fits nicely as 600x1600 px) */
+            /* Screen preview scaling (1mm -> 1px = 600x1600 px) */
             @media screen {
-              .outer-frame { inset: 22px; border-width: 1.5px; border-radius: 12px; }
-              .inner-frame { inset: 27px; border-width: 0.8px; border-radius: 9px; }
-              .monogram { width: 38px; height: 38px; border-width: 1.5px; font-size: 14px; letter-spacing: 1px; margin-bottom: 12px; }
-              .eyebrow { font-size: 9px; letter-spacing: 3px; margin-bottom: 10px; }
-              .couple { font-size: 54px; }
-              .amp { font-size: 20px; margin: 4px 0; }
-              .headline { font-size: 16px; margin: 16px 0 6px; }
-              .subline { font-size: 10px; max-width: 420px; }
-              .divider { width: 120px; height: 1px; margin: 14px auto; }
-              .qr-card { padding: 18px; border-radius: 16px; border-width: 2px; gap: 10px; }
-              .qr-card img { width: 280px; height: 280px; }
-              .scan-pill { font-size: 9px; letter-spacing: 1.2px; padding: 6px 16px; }
-              .url-text { font-size: 11px; margin-top: 12px; }
-              .steps-box { border-width: 1px; border-radius: 14px; padding: 20px 24px; }
-              .steps-title { font-size: 13px; margin-bottom: 14px; }
-              .step-row { gap: 12px; margin-bottom: 10px; }
-              .step-num { width: 22px; height: 22px; font-size: 11px; }
-              .step-text { font-size: 10.5px; }
-              .footer-note { font-size: 9px; margin-bottom: 6px; }
-              .hashtag { font-size: 12px; margin-bottom: 6px; }
+              .banner { width: 600px; height: 1600px; box-shadow: 0 24px 70px rgba(10, 25, 47, 0.22); }
+              .photo-zone { height: 620px; }
+              .outer-frame { inset: 18px; border-width: 1.5px; border-radius: 10px; }
+              .inner-frame { inset: 23px; border-width: 0.8px; border-radius: 7px; }
+              .content { margin-top: -115px; padding: 0 46px 54px; }
+              .monogram { width: 38px; height: 38px; border-width: 1.5px; font-size: 14px; letter-spacing: 1px; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(10,25,47,0.14); }
+              .eyebrow { font-size: 9px; letter-spacing: 3px; margin-bottom: 8px; }
+              .couple { font-size: 50px; }
+              .amp { font-size: 26px; margin: 0 6px; }
+              .headline { font-size: 16px; margin: 12px 0 5px; }
+              .subline { font-size: 10px; max-width: 430px; }
+              .qr-section { margin-top: 12px; }
+              .qr-card { padding: 15px; border-radius: 14px; border-width: 2px; gap: 9px; box-shadow: 0 8px 24px rgba(10,25,47,0.10); }
+              .qr-card img { width: 245px; height: 245px; }
+              .scan-pill { font-size: 9px; letter-spacing: 1.2px; padding: 5px 15px; }
+              .url-text { font-size: 11px; margin-top: 10px; }
+              .steps-box { border-width: 1px; border-radius: 12px; padding: 16px 22px; }
+              .steps-title { font-size: 13px; margin-bottom: 12px; }
+              .step-row { gap: 10px; margin-bottom: 9px; }
+              .step-num { width: 20px; height: 20px; font-size: 10px; }
+              .step-text { font-size: 10px; }
+              .divider { width: 120px; height: 1px; margin: 0 auto 8px; }
+              .footer-note { font-size: 8.5px; margin-bottom: 5px; }
+              .hashtag { font-size: 11.5px; margin-bottom: 5px; }
               .event-meta { font-size: 9px; }
             }
 
@@ -763,13 +773,15 @@ export function Admin({ setActivePage }) {
         </head>
         <body>
           <div class="toolbar">
-            <span><strong>Banner Stand 60 × 160 cm</strong> (Siap Cetak X-Banner / Roll-Up)</span>
+            <span><strong>Banner Stand 60 × 160 cm</strong> (Putih Elegan + Foto Background)</span>
             <button onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
           </div>
           <div class="preview-shell">
             <div class="banner">
-              <img src="${bgUrl}" class="bg-photo" alt="" />
-              <div class="bg-scrim"></div>
+              <div class="photo-zone">
+                <img src="${bgUrl}" class="bg-photo" alt="" />
+                <div class="photo-fade"></div>
+              </div>
               <div class="outer-frame"></div>
               <div class="inner-frame"></div>
 
@@ -778,15 +790,13 @@ export function Admin({ setActivePage }) {
                   <div class="monogram">${initials}</div>
                   <p class="eyebrow">The Wedding Of</p>
                   <h1 class="couple">
-                    ${groom}
-                    <span class="amp">&amp;</span>
-                    ${bride}
+                    ${groom}<span class="amp">&amp;</span>${bride}
                   </h1>
                   <h2 class="headline">Abadikan &amp; Bagikan<br/>Momen Bahagia Kami</h2>
                   <p class="subline">Setiap senyum dan doa Anda adalah kenangan terindah bagi kami.</p>
                 </div>
 
-                <div>
+                <div class="qr-section">
                   <div class="qr-card">
                     <img src="${hiResQr}" alt="QR Code Berbagi Momen" />
                     <div class="scan-pill">📷 Scan Dengan Kamera HP</div>
