@@ -301,10 +301,10 @@ export function Admin({ setActivePage }) {
       const displayUrl = getCleanCoupleUrl(latest).replace(/^https?:\/\//, '');
       const shareUrl = getShareableWeddingUrl(latest);
 
-      // Build pure vector QR SVG inner markup
+      // Build pure vector QR SVG inner markup (exact same margin: 2 as PDF!)
       const rawQrSvg = await QRCode.toString(shareUrl, {
         type: 'svg',
-        margin: 1,
+        margin: 2,
         errorCorrectionLevel: 'M',
         color: { dark: '#0A192F', light: '#FFFFFF' },
       });
@@ -340,7 +340,7 @@ export function Admin({ setActivePage }) {
      width="600mm" height="1600mm" viewBox="0 0 600 1600">
   <defs>
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&amp;family=Playfair+Display:ital,wght@0,500;0,700;1,500&amp;family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&amp;family=Playfair+Display:ital,wght@0,500;0,700;1,500&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap');
       .serif { font-family: 'Playfair Display', Georgia, serif; }
       .script { font-family: 'Great Vibes', 'Playfair Display', cursive; }
       .sans { font-family: 'Plus Jakarta Sans', Arial, sans-serif; }
@@ -352,7 +352,7 @@ export function Admin({ setActivePage }) {
     <linearGradient id="photoFade" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.08" />
       <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0" />
-      <stop offset="85%" stop-color="#FFFFFF" stop-opacity="0.88" />
+      <stop offset="84%" stop-color="#FFFFFF" stop-opacity="0.85" />
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="goldDivider" x1="0" y1="0" x2="1" y2="0">
@@ -360,136 +360,150 @@ export function Admin({ setActivePage }) {
       <stop offset="50%" stop-color="#D4AF37" stop-opacity="1" />
       <stop offset="100%" stop-color="#D4AF37" stop-opacity="0" />
     </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0A192F" flood-opacity="0.10" />
+    </filter>
+    <filter id="badgeShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0A192F" flood-opacity="0.14" />
+    </filter>
+    <filter id="cardShadow" x="-8%" y="-12%" width="116%" height="128%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0A192F" flood-opacity="0.05" />
+    </filter>
   </defs>
 
   <!-- Clean White Background -->
   <rect x="0" y="0" width="600" height="1600" fill="#FFFFFF" />
 
-  <!-- Top Uploaded Hero Background Photo with smooth white fade -->
+  <!-- Top Uploaded Hero Background Photo with smooth white fade (exact 620mm) -->
   <g clip-path="url(#photoClip)">
     <image href="${escapeXml(bgHref)}" x="0" y="0" width="600" height="620" preserveAspectRatio="xMidYMin slice" />
     <rect x="0" y="0" width="600" height="620" fill="url(#photoFade)" />
   </g>
 
-  <!-- Outer Gold & Inner Dashed Navy Vector Borders -->
-  <rect x="18" y="18" width="564" height="1564" rx="10" fill="none" stroke="#B8860B" stroke-width="1.6" stroke-opacity="0.78" />
-  <rect x="24" y="24" width="552" height="1552" rx="7" fill="none" stroke="#0A192F" stroke-width="0.7" stroke-opacity="0.25" stroke-dasharray="4 3" />
+  <!-- Outer Gold & Inner Dashed Navy Vector Borders (exact inset 18 / 23) -->
+  <rect x="18" y="18" width="564" height="1564" rx="10" fill="none" stroke="#B8860B" stroke-width="1.5" stroke-opacity="0.72" />
+  <rect x="23" y="23" width="554" height="1554" rx="7" fill="none" stroke="#0A192F" stroke-width="0.7" stroke-opacity="0.22" stroke-dasharray="4 3" />
 
-  <!-- Monogram Circle -->
-  <circle cx="300" cy="542" r="21" fill="#FFFFFF" stroke="#D4AF37" stroke-width="1.5" />
-  <text x="300" y="547" text-anchor="middle" class="serif" font-size="14" font-weight="700" fill="#0A192F" letter-spacing="1">${escapeXml(initials)}</text>
+  <!-- Monogram Circle (starts at 620 - 115 = 505) -->
+  <circle cx="300" cy="524" r="19" fill="#FFFFFF" stroke="#D4AF37" stroke-width="1.5" filter="url(#badgeShadow)" />
+  <text x="300" y="529" text-anchor="middle" class="serif" font-size="14" font-weight="700" fill="#0A192F" letter-spacing="1">${escapeXml(initials)}</text>
 
-  <!-- Eyebrow & Couple Names -->
-  <text x="300" y="586" text-anchor="middle" class="sans" font-size="9" font-weight="800" fill="#B8860B" letter-spacing="3.2">THE WEDDING OF</text>
-  <text x="300" y="646" text-anchor="middle" class="script" font-size="56" fill="#0A192F">${escapeXml(coupleTitle)}</text>
+  <!-- Eyebrow & Couple Names (exact Great Vibes + italic gold '&') -->
+  <text x="300" y="566" text-anchor="middle" class="sans" font-size="9" font-weight="800" fill="#B8860B" letter-spacing="3">THE WEDDING OF</text>
+  <text x="300" y="618" text-anchor="middle">
+    <tspan class="script" font-size="50" fill="#0A192F">${escapeXml(groom)}</tspan>
+    <tspan class="serif" font-size="26" font-style="italic" fill="#B8860B" dx="6" dy="-6">&amp;</tspan>
+    <tspan class="script" font-size="50" fill="#0A192F" dx="6" dy="6">${escapeXml(bride)}</tspan>
+  </text>
 
   <!-- Headline & Subline -->
-  <text x="300" y="688" text-anchor="middle" class="serif" font-size="17" font-weight="700" fill="#0A192F">Abadikan &amp; Bagikan</text>
-  <text x="300" y="710" text-anchor="middle" class="serif" font-size="17" font-weight="700" fill="#0A192F">Momen Bahagia Kami</text>
-  <text x="300" y="734" text-anchor="middle" class="sans" font-size="10" font-style="italic" fill="#475569">Setiap senyum dan doa Anda adalah kenangan terindah bagi kami.</text>
+  <text x="300" y="660" text-anchor="middle" class="serif" font-size="16" font-weight="700" fill="#0A192F">Abadikan &amp; Bagikan</text>
+  <text x="300" y="681" text-anchor="middle" class="serif" font-size="16" font-weight="700" fill="#0A192F">Momen Bahagia Kami</text>
+  <text x="300" y="704" text-anchor="middle" class="sans" font-size="10" font-style="italic" fill="#475569">Setiap senyum dan doa Anda adalah kenangan terindah bagi kami.</text>
 
-  <!-- Pure Vector QR Card (Lowered) -->
-  <rect x="162" y="762" width="276" height="316" rx="14" fill="#FFFFFF" stroke="#0A192F" stroke-width="1.8" />
-  <svg x="178" y="778" width="244" height="244" viewBox="${qrViewBox}">
+  <!-- Pure Vector QR Card (exact 245x245 QR + shadow + camera pill icon) -->
+  <rect x="162.5" y="766" width="275" height="312" rx="14" fill="#FFFFFF" stroke="#0A192F" stroke-width="2" filter="url(#softShadow)" />
+  <svg x="177.5" y="781" width="245" height="245" viewBox="${qrViewBox}">
     ${qrInner}
   </svg>
-  <rect x="206" y="1034" width="188" height="26" rx="13" fill="#0A192F" />
-  <text x="300" y="1050.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B" letter-spacing="1.2">SCAN DENGAN KAMERA HP</text>
-  <text x="300" y="1102" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#0A192F">${escapeXml(displayUrl)}</text>
+  <!-- Scan Pill with Mini Camera Icon -->
+  <rect x="196" y="1036" width="208" height="26" rx="13" fill="#0A192F" />
+  <g transform="translate(212, 1043.5)">
+    <rect x="0" y="2.2" width="12" height="8" rx="1.6" fill="#F2D06B" />
+    <path d="M3.2 2.2 L4.4 0.5 H7.6 L8.8 2.2 Z" fill="#F2D06B" />
+    <circle cx="6" cy="6.2" r="2.2" fill="#0A192F" />
+  </g>
+  <text x="307" y="1052.5" text-anchor="middle" class="sans" font-size="8.6" font-weight="800" fill="#F2D06B" letter-spacing="1.2">SCAN DENGAN KAMERA HP</text>
+  <text x="300" y="1102" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#0A192F" letter-spacing="0.2">${escapeXml(displayUrl)}</text>
 
-  <!-- 4-Step Visual Illustrated Guest Guide (2x2 Grid, pure vector) -->
-  <rect x="48" y="1136" width="504" height="252" rx="14" fill="#F8FAFC" stroke="#D4AF37" stroke-width="1" stroke-opacity="0.72" />
-  <text x="300" y="1166" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#0A192F" letter-spacing="1.2">CARANYA MUDAH</text>
+  <!-- 4-Step Visual Illustrated Guest Guide (exact x=46, w=508 2x2 Grid) -->
+  <rect x="46" y="1164" width="508" height="236" rx="14" fill="#F8FAFC" stroke="#D4AF37" stroke-width="1" stroke-opacity="0.72" />
+  <text x="300" y="1194" text-anchor="middle" class="serif" font-size="13" font-weight="700" fill="#0A192F" letter-spacing="1">CARANYA MUDAH</text>
 
   <!-- Step 1 Card: Scan QR -->
-  <rect x="66" y="1182" width="224" height="90" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.9" />
-  <circle cx="84" cy="1199" r="9" fill="#0A192F" />
-  <text x="84" y="1202.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">1</text>
-  <!-- Phone + QR Scanner vector icon -->
-  <g transform="translate(88, 1212)">
-    <rect x="0" y="0" width="32" height="46" rx="5" fill="#0A192F" />
-    <rect x="3" y="5" width="26" height="35" rx="2" fill="#FFFFFF" />
-    <path d="M7 12 V9 H11 M21 9 H25 V12 M25 32 V35 H21 M11 35 H7 V32" fill="none" stroke="#B8860B" stroke-width="1.6" stroke-linecap="round" />
-    <rect x="10" y="14" width="5" height="5" fill="#0A192F" />
-    <rect x="17" y="14" width="5" height="5" fill="#0A192F" />
-    <rect x="10" y="21" width="5" height="5" fill="#0A192F" />
-    <rect x="17" y="21" width="3" height="3" fill="#0A192F" />
-    <line x1="6" y1="22.5" x2="26" y2="22.5" stroke="#D4AF37" stroke-width="1.5" />
-    <circle cx="16" cy="43" r="1.4" fill="#F2D06B" />
+  <rect x="62" y="1210" width="230" height="82" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" filter="url(#cardShadow)" />
+  <circle cx="76" cy="1224" r="8.5" fill="#0A192F" />
+  <text x="76" y="1227" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">1</text>
+  <g transform="translate(82, 1230)">
+    <rect x="4" y="1" width="28" height="40" rx="4.5" fill="#0A192F" />
+    <rect x="6.6" y="5.5" width="22.8" height="30.5" rx="1.8" fill="#FFFFFF" />
+    <path d="M10 11.5V9H13.5M22.5 9H26V11.5M26 29V31.5H22.5M13.5 31.5H10V29" fill="none" stroke="#B8860B" stroke-width="1.6" stroke-linecap="round" />
+    <rect x="12.5" y="13.5" width="4.4" height="4.4" fill="#0A192F" />
+    <rect x="19" y="13.5" width="4.4" height="4.4" fill="#0A192F" />
+    <rect x="12.5" y="19.8" width="4.4" height="4.4" fill="#0A192F" />
+    <rect x="19" y="19.8" width="2.8" height="2.8" fill="#0A192F" />
+    <line x1="9" y1="21" x2="27" y2="21" stroke="#D4AF37" stroke-width="1.4" />
+    <circle cx="18" cy="38.2" r="1.2" fill="#F2D06B" />
   </g>
-  <text x="134" y="1229" class="sans" font-size="11" font-weight="800" fill="#0A192F">Scan QR Code</text>
-  <text x="134" y="1244" class="sans" font-size="9" fill="#475569">Arahkan kamera HP</text>
-  <text x="134" y="1256" class="sans" font-size="9" fill="#475569">ke kode QR di atas</text>
-
-  <!-- Step 2 Card: Ambil Momen -->
-  <rect x="310" y="1182" width="224" height="90" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.9" />
-  <circle cx="328" cy="1199" r="9" fill="#0A192F" />
-  <text x="328" y="1202.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">2</text>
-  <!-- Camera vector icon -->
-  <g transform="translate(332, 1216)">
-    <rect x="0" y="8" width="40" height="28" rx="5" fill="#0A192F" />
-    <path d="M11 8 L14 3 H26 L29 8 Z" fill="#0A192F" />
-    <circle cx="20" cy="22" r="9.5" fill="#FFFFFF" />
-    <circle cx="20" cy="22" r="6.5" fill="#0A192F" />
-    <circle cx="18" cy="20" r="2" fill="#F2D06B" />
-    <circle cx="33" cy="14" r="2" fill="#F2D06B" />
-  </g>
-  <text x="384" y="1229" class="sans" font-size="11" font-weight="800" fill="#0A192F">Ambil Momen</text>
-  <text x="384" y="1244" class="sans" font-size="9" fill="#475569">Foto, Boomerang, atau</text>
-  <text x="384" y="1256" class="sans" font-size="9" fill="#475569">Video (kamera / galeri)</text>
+  <text x="128" y="1246" class="sans" font-size="10.5" font-weight="800" fill="#0A192F">Scan QR Code</text>
+  <text x="128" y="1260" class="sans" font-size="8.5" fill="#475569">Arahkan kamera HP ke</text>
+  <text x="128" y="1272" class="sans" font-size="8.5" fill="#475569">kode QR di atas</text>
 
   <!-- Connector Arrow 1 -> 2 -->
-  <path d="M292 1227 H308 M304 1223 L308 1227 L304 1231" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="300" y="1256" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#D4AF37">&rarr;</text>
 
-  <!-- Step 3 Card: Pilih Bingkai & Doa -->
-  <rect x="66" y="1284" width="224" height="90" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.9" />
-  <circle cx="84" cy="1301" r="9" fill="#0A192F" />
-  <text x="84" y="1304.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">3</text>
-  <!-- Polaroid Frame + Mic vector icon -->
-  <g transform="translate(86, 1314)">
-    <rect x="0" y="0" width="32" height="40" rx="3" fill="#FFFFFF" stroke="#0A192F" stroke-width="1.6" />
-    <rect x="3.5" y="3.5" width="25" height="24" rx="1.5" fill="#E2E8F0" />
-    <path d="M6 25 L13 17 L19 22 L23 19 L27 25 Z" fill="#0A192F" opacity="0.65" />
-    <circle cx="10.5" cy="10.5" r="2.5" fill="#D4AF37" />
-    <rect x="8" y="31.5" width="16" height="2.2" rx="1" fill="#B8860B" />
-    <!-- Mini gold mic badge -->
-    <circle cx="31" cy="31" r="9" fill="#0A192F" stroke="#FFFFFF" stroke-width="1.4" />
-    <rect x="28.7" y="25.5" width="4.6" height="7" rx="2.3" fill="#F2D06B" />
-    <path d="M26.8 31 A4.2 4.2 0 0 0 35.2 31 M31 35 V37" fill="none" stroke="#F2D06B" stroke-width="1.3" stroke-linecap="round" />
+  <!-- Step 2 Card: Ambil Momen -->
+  <rect x="308" y="1210" width="230" height="82" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" filter="url(#cardShadow)" />
+  <circle cx="322" cy="1224" r="8.5" fill="#0A192F" />
+  <text x="322" y="1227" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">2</text>
+  <g transform="translate(326, 1235)">
+    <rect x="2" y="9" width="36" height="24" rx="4.5" fill="#0A192F" />
+    <path d="M12 9L14.8 4.5H25.2L28 9H12Z" fill="#0A192F" />
+    <circle cx="20" cy="21" r="8.2" fill="#FFFFFF" />
+    <circle cx="20" cy="21" r="5.5" fill="#0A192F" />
+    <circle cx="18.2" cy="19.2" r="1.6" fill="#F2D06B" />
+    <circle cx="32" cy="14.5" r="1.8" fill="#F2D06B" />
   </g>
-  <text x="134" y="1331" class="sans" font-size="11" font-weight="800" fill="#0A192F">Bingkai &amp; Doa</text>
-  <text x="134" y="1346" class="sans" font-size="9" fill="#475569">Pilih White / Dark +</text>
-  <text x="134" y="1358" class="sans" font-size="9" fill="#475569">ucapan teks / suara</text>
+  <text x="374" y="1246" class="sans" font-size="10.5" font-weight="800" fill="#0A192F">Ambil Momen</text>
+  <text x="374" y="1260" class="sans" font-size="8.5" fill="#475569">Foto, Boomerang, atau</text>
+  <text x="374" y="1272" class="sans" font-size="8.5" fill="#475569">Video (kamera / galeri)</text>
 
-  <!-- Step 4 Card: Kirim & Tampil Live -->
-  <rect x="310" y="1284" width="224" height="90" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.9" />
-  <circle cx="328" cy="1301" r="9" fill="#0A192F" />
-  <text x="328" y="1304.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">4</text>
-  <!-- Paper Plane Send + Sparkle vector icon -->
-  <g transform="translate(332, 1314)">
-    <circle cx="20" cy="20" r="19" fill="#0A192F" />
-    <path d="M11 20 L29 12 L24 29 L18.5 22.5 L11 20 Z" fill="#F2D06B" />
-    <line x1="18.5" y1="22.5" x2="29" y2="12" stroke="#0A192F" stroke-width="1.2" />
-    <circle cx="35" cy="7" r="3" fill="#D4AF37" />
+  <!-- Step 3 Card: Bingkai & Doa -->
+  <rect x="62" y="1304" width="230" height="82" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" filter="url(#cardShadow)" />
+  <circle cx="76" cy="1318" r="8.5" fill="#0A192F" />
+  <text x="76" y="1321" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">3</text>
+  <g transform="translate(80, 1326)">
+    <rect x="2" y="2" width="29" height="36" rx="2.8" fill="#FFFFFF" stroke="#0A192F" stroke-width="1.6" />
+    <rect x="5.2" y="5.2" width="22.6" height="21.5" rx="1.3" fill="#E2E8F0" />
+    <path d="M7.5 24.5L14 17.5L19.5 22L23 19L26.5 24.5H7.5Z" fill="#0A192F" fill-opacity="0.65" />
+    <circle cx="11.5" cy="11.5" r="2.2" fill="#D4AF37" />
+    <rect x="9.5" y="30.5" width="14" height="2" rx="1" fill="#B8860B" />
+    <circle cx="30" cy="30" r="8.5" fill="#0A192F" stroke="#FFFFFF" stroke-width="1.5" />
+    <rect x="27.8" y="24.6" width="4.4" height="6.8" rx="2.2" fill="#F2D06B" />
+    <path d="M26 30A4 4 0 0 0 34 30M30 34V35.8" fill="none" stroke="#F2D06B" stroke-width="1.3" stroke-linecap="round" />
   </g>
-  <text x="384" y="1331" class="sans" font-size="11" font-weight="800" fill="#0A192F">Kirim &amp; Live!</text>
-  <text x="384" y="1346" class="sans" font-size="9" fill="#475569">Pilih Publik / Privat</text>
-  <text x="384" y="1358" class="sans" font-size="9" fill="#475569">langsung tampil di galeri</text>
+  <text x="128" y="1340" class="sans" font-size="10.5" font-weight="800" fill="#0A192F">Bingkai &amp; Doa</text>
+  <text x="128" y="1354" class="sans" font-size="8.5" fill="#475569">Pilih White / Dark +</text>
+  <text x="128" y="1366" class="sans" font-size="8.5" fill="#475569">ucapan teks / suara</text>
 
   <!-- Connector Arrow 3 -> 4 -->
-  <path d="M292 1329 H308 M304 1325 L308 1329 L304 1333" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="300" y="1350" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#D4AF37">&rarr;</text>
+
+  <!-- Step 4 Card: Kirim & Live -->
+  <rect x="308" y="1304" width="230" height="82" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" filter="url(#cardShadow)" />
+  <circle cx="322" cy="1318" r="8.5" fill="#0A192F" />
+  <text x="322" y="1321" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">4</text>
+  <g transform="translate(326, 1326)">
+    <circle cx="20" cy="20" r="17.5" fill="#0A192F" />
+    <path d="M11 20L28 12L23 28.2L17.6 22.2L11 20Z" fill="#F2D06B" />
+    <line x1="17.6" y1="22.2" x2="28" y2="12" stroke="#0A192F" stroke-width="1.2" />
+    <circle cx="33" cy="8" r="2.8" fill="#D4AF37" />
+  </g>
+  <text x="374" y="1340" class="sans" font-size="10.5" font-weight="800" fill="#0A192F">Kirim &amp; Live!</text>
+  <text x="374" y="1354" class="sans" font-size="8.5" fill="#475569">Pilih Publik / Privat,</text>
+  <text x="374" y="1366" class="sans" font-size="8.5" fill="#475569">langsung tampil di galeri</text>
 
   <!-- Footer -->
-  <rect x="230" y="1408" width="140" height="1" fill="url(#goldDivider)" />
-  <text x="300" y="1430" text-anchor="middle" class="sans" font-size="8.5" fill="#64748B">Tanpa perlu download aplikasi • Gratis &amp; praktis</text>
-  <text x="300" y="1454" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#B8860B" letter-spacing="1">${escapeXml(hashtag)}</text>
-  <text x="300" y="1478" text-anchor="middle" class="sans" font-size="9.5" font-weight="700" fill="#334155">${escapeXml(dateText)}</text>
-  <text x="300" y="1496" text-anchor="middle" class="sans" font-size="9" fill="#334155">${escapeXml(venueText)}</text>
+  <rect x="240" y="1434" width="120" height="1" fill="url(#goldDivider)" />
+  <text x="300" y="1454" text-anchor="middle" class="sans" font-size="8.5" fill="#64748B">Tanpa perlu download aplikasi • Gratis &amp; praktis</text>
+  <text x="300" y="1474" text-anchor="middle" class="sans" font-size="11.5" font-weight="800" fill="#B8860B" letter-spacing="0.8">${escapeXml(hashtag)}</text>
+  <text x="300" y="1493" text-anchor="middle" class="sans" font-size="9" font-weight="700" fill="#334155">${escapeXml(dateText)}</text>
+  <text x="300" y="1508" text-anchor="middle" class="sans" font-size="9" fill="#334155">${escapeXml(venueText)}</text>
 
   <!-- Promo WA Line -->
-  <line x1="205" y1="1518" x2="395" y2="1518" stroke="#0A192F" stroke-opacity="0.18" stroke-width="0.6" stroke-dasharray="3 3" />
-  <text x="300" y="1538" text-anchor="middle" class="sans" font-size="8.5" fill="#64748B">Pengen acaramu seperti ini?</text>
-  <text x="300" y="1555" text-anchor="middle" class="sans" font-size="9" fill="#64748B">Hubungi WA <tspan font-weight="800" fill="#0A192F">085117567796</tspan></text>
+  <line x1="160" y1="1524" x2="440" y2="1524" stroke="#0A192F" stroke-opacity="0.16" stroke-width="0.8" stroke-dasharray="3 3" />
+  <text x="300" y="1542" text-anchor="middle" class="sans" font-size="8.5" fill="#64748B">Pengen acaramu seperti ini?</text>
+  <text x="300" y="1556" text-anchor="middle" class="sans" font-size="8.5" fill="#64748B">Hubungi WA <tspan font-weight="800" fill="#0A192F">085117567796</tspan></text>
 </svg>`;
 
       const blob = new Blob([svgDoc], { type: 'image/svg+xml;charset=utf-8' });
