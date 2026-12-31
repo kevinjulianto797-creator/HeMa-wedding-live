@@ -77,6 +77,8 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
   const [guestName, setGuestName] = useState(() => {
     try { return localStorage.getItem('hema_last_guest_name') || ''; } catch { return ''; }
   });
+  const [nameError, setNameError] = useState('');
+  const nameInputRef = useRef(null);
   const [layout, setLayout] = useState('polaroid'); // 'polaroid' | 'strip2'
   const [captureMode, setCaptureMode] = useState('photo'); // 'photo' | 'boomerang' | 'video'
   const [effect, setEffect] = useState('original'); // 'original' | 'warm' | 'soft-glow' | 'bw'
@@ -135,6 +137,7 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
       setWishTab('text');
       setVisibility('public');
       setCaptureNotice('');
+      setNameError('');
       setCamError('');
       setIsRecordingVideo(false);
       setVideoRecSeconds(0);
@@ -241,12 +244,25 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
   const isQuotaEmpty = remainingQuota <= 0;
   const hasWish = wishTab === 'text' ? wishText.trim().length > 0 : Boolean(voiceData?.audioBlob);
 
+  const trimmedGuestName = guestName.trim();
+  const isNameValid = trimmedGuestName.length > 0 && trimmedGuestName.toLowerCase() !== 'anonim';
+
   // Layout Selection -> Step 2 (Live Camera!)
   const handleSelectLayout = (chosenLayout) => {
+    if (!isNameValid) {
+      setNameError(
+        trimmedGuestName.toLowerCase() === 'anonim'
+          ? 'Mohon gunakan nama asli atau panggilanmu, bukan "Anonim".'
+          : 'Nama wajib diisi terlebih dahulu sebelum ambil foto.'
+      );
+      nameInputRef.current?.focus();
+      return;
+    }
     if (isQuotaEmpty) {
       setCaptureNotice('Kuota 5 momen di perangkat ini sudah habis. Terima kasih sudah berbagi!');
       return;
     }
+    setNameError('');
     setLayout(chosenLayout);
     setCaptureMode('photo');
     setPhotoSlots([]);
@@ -255,7 +271,7 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
     setRetakeSlotIndex(null);
     setCaptureNotice('');
     try {
-      if (guestName.trim()) localStorage.setItem('hema_last_guest_name', guestName.trim());
+      localStorage.setItem('hema_last_guest_name', trimmedGuestName);
     } catch {}
     setStep('capture');
   };
@@ -493,10 +509,16 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
   };
 
   const handleSubmitMoment = async () => {
+    if (!isNameValid) {
+      setNameError('Nama wajib diisi terlebih dahulu sebelum mengirim momen.');
+      setStep('intro');
+      setTimeout(() => nameInputRef.current?.focus(), 100);
+      return;
+    }
     if (!hasWish || isSending) return;
     setIsSending(true);
     try {
-      const finalName = guestName.trim() || 'Anonim';
+      const finalName = trimmedGuestName;
 
       let momentType = 'photo';
       let finalBlob = null;
@@ -668,23 +690,52 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
               </p>
             </div>
 
-            <div className="relative">
-              <input
-                type="text"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-                placeholder="Nama kamu..."
-                className="w-full bg-[#211F1C] border border-gold-500/70 focus:border-gold-400 rounded-2xl px-4 py-3.5 pr-10 text-sm text-white placeholder-white/40 focus:outline-none transition"
-              />
-              {guestName && (
-                <button
-                  type="button"
-                  onClick={() => setGuestName('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white p-1"
-                  aria-label="Hapus nama"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between px-1">
+                <label htmlFor="guest-name-input" className="text-[11px] font-semibold text-white/80">
+                  Nama Kamu <span className="text-rose-400">*</span>
+                </label>
+                <span className={`text-[10px] font-semibold ${isNameValid ? 'text-emerald-400' : 'text-amber-400'}`}>
+                  {isNameValid ? '✓ Siap lanjut' : 'Wajib diisi'}
+                </span>
+              </div>
+              <div className="relative">
+                <input
+                  id="guest-name-input"
+                  ref={nameInputRef}
+                  type="text"
+                  required
+                  value={guestName}
+                  onChange={(e) => {
+                    setGuestName(e.target.value);
+                    if (nameError) setNameError('');
+                  }}
+                  placeholder="Tulis nama atau panggilan kamu..."
+                  className={`w-full bg-[#211F1C] border rounded-2xl px-4 py-3.5 pr-10 text-sm text-white placeholder-white/40 focus:outline-none transition ${
+                    nameError
+                      ? 'border-rose-400 focus:border-rose-400'
+                      : 'border-gold-500/70 focus:border-gold-400'
+                  }`}
+                />
+                {guestName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestName('');
+                      nameInputRef.current?.focus();
+                    }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white p-1"
+                    aria-label="Hapus nama"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              {nameError && (
+                <p className="text-[11px] text-rose-400 font-medium flex items-center gap-1.5 px-1 pt-0.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{nameError}</span>
+                </p>
               )}
             </div>
 
@@ -707,7 +758,9 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
                 <button
                   type="button"
                   onClick={() => handleSelectLayout('polaroid')}
-                  className="bg-[#24221F] hover:bg-[#2C2925] border border-white/10 hover:border-gold-500/70 rounded-2xl p-4 flex flex-col items-center gap-3 transition active:scale-95"
+                  className={`bg-[#24221F] hover:bg-[#2C2925] border border-white/10 hover:border-gold-500/70 rounded-2xl p-4 flex flex-col items-center gap-3 transition active:scale-95 ${
+                    isNameValid ? '' : 'opacity-65'
+                  }`}
                 >
                   <div className="w-14 h-20 bg-white rounded-sm p-1.5 pb-4 shadow-md flex flex-col">
                     <div className="flex-1 bg-slate-200 rounded-[2px] flex items-center justify-center">
@@ -720,7 +773,9 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
                 <button
                   type="button"
                   onClick={() => handleSelectLayout('strip2')}
-                  className="bg-[#24221F] hover:bg-[#2C2925] border border-white/10 hover:border-gold-500/70 rounded-2xl p-4 flex flex-col items-center gap-3 transition active:scale-95"
+                  className={`bg-[#24221F] hover:bg-[#2C2925] border border-white/10 hover:border-gold-500/70 rounded-2xl p-4 flex flex-col items-center gap-3 transition active:scale-95 ${
+                    isNameValid ? '' : 'opacity-65'
+                  }`}
                 >
                   <div className="w-12 h-24 bg-white rounded-sm p-1 pb-3 shadow-md flex flex-col gap-1">
                     <div className="flex-1 bg-slate-200 rounded-[2px] flex items-center justify-center">
@@ -1150,9 +1205,14 @@ export function CaptureFlowModal({ isOpen, onClose, settings, onMomentSaved }) {
       {step === 'wish' && (
         <div className="flex-1 flex flex-col justify-between p-4 pb-6 max-w-md w-full mx-auto overflow-y-auto">
           <div className="space-y-4">
-            <h3 className="font-serif font-bold text-xl text-center text-white pt-1">
-              Kirim Ucapan
-            </h3>
+            <div className="text-center pt-1">
+              <h3 className="font-serif font-bold text-xl text-white">
+                Kirim Ucapan
+              </h3>
+              <p className="text-[11px] text-white/60 mt-0.5">
+                Dari: <span className="font-bold text-gold-300">{trimmedGuestName}</span>
+              </p>
+            </div>
 
             <div className="flex justify-center">
               {captureMode === 'photo' && framedPreview?.dataUrl ? (
