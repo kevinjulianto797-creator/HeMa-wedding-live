@@ -749,6 +749,19 @@ export function Admin({ setActivePage }) {
               margin: 0;
               line-height: 1.5;
             }
+            .promo-cta {
+              margin-top: 10mm;
+              padding-top: 7mm;
+              border-top: 0.5mm dashed rgba(10, 25, 47, 0.16);
+              font-size: 6.8mm;
+              color: #64748B;
+              line-height: 1.5;
+            }
+            .promo-cta strong {
+              color: #0A192F;
+              font-weight: 800;
+              letter-spacing: 0.3mm;
+            }
 
             /* Screen preview scaling (1mm -> 1px = 600x1600 px) */
             @media screen {
@@ -777,6 +790,7 @@ export function Admin({ setActivePage }) {
               .footer-note { font-size: 8.5px; margin-bottom: 5px; }
               .hashtag { font-size: 11.5px; margin-bottom: 5px; }
               .event-meta { font-size: 9px; }
+              .promo-cta { margin-top: 12px; padding-top: 8px; border-top-width: 0.8px; font-size: 8.5px; }
             }
 
             @media print {
@@ -843,6 +857,7 @@ export function Admin({ setActivePage }) {
                   <p class="footer-note">Tanpa perlu download aplikasi &bull; Gratis &amp; praktis</p>
                   <p class="hashtag">${hashtag}</p>
                   <p class="event-meta"><strong>${dateText}</strong><br/>${venueText}</p>
+                  <p class="promo-cta">Pengen acaramu seperti ini?<br/>Hubungi WA <strong>085117567796</strong></p>
                 </div>
               </div>
             </div>
