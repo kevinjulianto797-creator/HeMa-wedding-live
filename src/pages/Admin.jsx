@@ -352,7 +352,8 @@ export function Admin({ setActivePage }) {
     <linearGradient id="photoFade" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.08" />
       <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0" />
-      <stop offset="84%" stop-color="#FFFFFF" stop-opacity="0.85" />
+      <stop offset="84%" stop-color="#FFFFFF" stop-opacity="0.88" />
+      <stop offset="96%" stop-color="#FFFFFF" stop-opacity="1" />
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="goldDivider" x1="0" y1="0" x2="1" y2="0">
@@ -376,9 +377,11 @@ export function Admin({ setActivePage }) {
 
   <!-- Top Uploaded Hero Background Photo with smooth white fade (exact 620mm) -->
   <g clip-path="url(#photoClip)">
-    <image href="${escapeXml(bgHref)}" x="0" y="0" width="600" height="620" preserveAspectRatio="xMidYMin slice" />
+    <image href="${escapeXml(bgHref)}" xlink:href="${escapeXml(bgHref)}" x="0" y="0" width="600" height="620" preserveAspectRatio="xMidYMin slice" />
     <rect x="0" y="0" width="600" height="620" fill="url(#photoFade)" />
   </g>
+  <!-- Seamless white cover over photo clip edge (under borders & text) -->
+  <rect x="0" y="614" width="600" height="12" fill="#FFFFFF" />
 
   <!-- Outer Gold & Inner Dashed Navy Vector Borders (exact inset 18 / 23) -->
   <rect x="18" y="18" width="564" height="1564" rx="10" fill="none" stroke="#B8860B" stroke-width="1.5" stroke-opacity="0.72" />
@@ -403,7 +406,7 @@ export function Admin({ setActivePage }) {
 
   <!-- Pure Vector QR Card (exact 245x245 QR + shadow + camera pill icon) -->
   <rect x="162.5" y="766" width="275" height="312" rx="14" fill="#FFFFFF" stroke="#0A192F" stroke-width="2" filter="url(#softShadow)" />
-  <svg x="177.5" y="781" width="245" height="245" viewBox="${qrViewBox}">
+  <svg x="177.5" y="781" width="245" height="245" viewBox="${qrViewBox}" shape-rendering="crispEdges">
     ${qrInner}
   </svg>
   <!-- Scan Pill with Mini Camera Icon -->
@@ -439,8 +442,8 @@ export function Admin({ setActivePage }) {
   <text x="128" y="1260" class="sans" font-size="8.5" fill="#475569">Arahkan kamera HP ke</text>
   <text x="128" y="1272" class="sans" font-size="8.5" fill="#475569">kode QR di atas</text>
 
-  <!-- Connector Arrow 1 -> 2 -->
-  <text x="300" y="1256" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#D4AF37">&rarr;</text>
+  <!-- Connector Arrow 1 -> 2 (pure vector path, XML-safe) -->
+  <path d="M294 1251 H306 M302.5 1247 L306.5 1251 L302.5 1255" fill="none" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
 
   <!-- Step 2 Card: Ambil Momen -->
   <rect x="308" y="1210" width="230" height="82" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" filter="url(#cardShadow)" />
@@ -476,8 +479,8 @@ export function Admin({ setActivePage }) {
   <text x="128" y="1354" class="sans" font-size="8.5" fill="#475569">Pilih White / Dark +</text>
   <text x="128" y="1366" class="sans" font-size="8.5" fill="#475569">ucapan teks / suara</text>
 
-  <!-- Connector Arrow 3 -> 4 -->
-  <text x="300" y="1350" text-anchor="middle" class="sans" font-size="14" font-weight="800" fill="#D4AF37">&rarr;</text>
+  <!-- Connector Arrow 3 -> 4 (pure vector path, XML-safe) -->
+  <path d="M294 1345 H306 M302.5 1341 L306.5 1345 L302.5 1349" fill="none" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
 
   <!-- Step 4 Card: Kirim & Live -->
   <rect x="308" y="1304" width="230" height="82" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" filter="url(#cardShadow)" />

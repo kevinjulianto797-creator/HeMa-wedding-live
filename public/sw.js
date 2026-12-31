@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hema-wedding-v13';
+const CACHE_NAME = 'hema-wedding-v14';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
