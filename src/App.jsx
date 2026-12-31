@@ -47,12 +47,16 @@ export function App() {
     return <LiveScreen setActivePage={handlePageChange} />;
   }
 
-  // Admin & Photographer pages (clean light dashboard with Navbar & back arrow)
+  // Dedicated Full-Bleed Admin Console (with its own sticky Top Nav)
+  if (activePage === 'admin') {
+    return <Admin setActivePage={handlePageChange} />;
+  }
+
+  // Photographer page (clean light dashboard with Navbar & back arrow)
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
       <Navbar activePage={activePage} setActivePage={handlePageChange} />
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 pt-4 sm:pt-6">
-        {activePage === 'admin' && <Admin setActivePage={handlePageChange} />}
         {activePage === 'photographer' && <Photographer setActivePage={handlePageChange} />}
       </main>
     </div>

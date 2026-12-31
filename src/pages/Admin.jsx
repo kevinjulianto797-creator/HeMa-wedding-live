@@ -21,7 +21,10 @@ import {
   Image as ImageIcon,
   Upload,
   RotateCcw,
-  Play
+  Play,
+  ArrowLeft,
+  QrCode,
+  LogOut
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { AudioPlayer } from '../components/AudioPlayer';
@@ -1369,47 +1372,73 @@ export function Admin({ setActivePage }) {
     exportWishesToCSV(wishes);
   };
 
-  // Hidden PIN Lock Screen
+  // Hidden PIN Lock Screen (Luxury Midnight-Navy & Gold matching Home Hero)
   if (!isAuthenticated) {
     return (
-      <div className="max-w-md mx-auto py-16 px-4 animate-fade-in">
-        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 text-center space-y-4 shadow-xl">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-navy-950 text-white flex items-center justify-center shadow-md">
+      <div className="relative min-h-screen bg-[#070B14] text-slate-100 flex items-center justify-center p-4 overflow-hidden font-sans">
+        <img
+          src={weddingForm.heroBgUrl || '/default-hero-bg.jpg'}
+          referrerPolicy="no-referrer"
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover object-top opacity-25 scale-105 blur-[2px]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#070B14]/75 via-[#070B14]/85 to-[#070B14]" />
+
+        <button
+          type="button"
+          onClick={() => setActivePage('home')}
+          className="fixed top-4 left-4 z-20 p-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white backdrop-blur-md transition"
+          aria-label="Kembali ke Beranda"
+          title="Kembali ke Beranda"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+
+        <div className="relative z-10 w-full max-w-sm bg-[#0D1526]/80 backdrop-blur-2xl p-7 sm:p-8 rounded-3xl border border-gold-500/25 text-center space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] animate-admin-in">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-gold-600/30 via-navy-900 to-gold-400/25 border border-gold-400/40 flex items-center justify-center shadow-lg">
             <Lock className="w-7 h-7 text-gold-400" />
           </div>
 
-          <div>
-            <h3 className="font-serif font-bold text-xl text-navy-950">
-              Panel Pengaturan Admin
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-gold-400/90">
+              Admin Console
+            </p>
+            <h3 className="font-serif font-bold text-2xl text-white">
+              {weddingForm.groomName || 'Cecep'} &amp; {weddingForm.brideName || 'Memey'}
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Halaman ini hanya untuk pemilik acara. Masukkan PIN Admin Anda.
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Masukkan PIN Admin untuk mengelola acara, galeri momen, dan banner QR.
             </p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-4 pt-2">
+          <form onSubmit={handleLogin} className="space-y-4 pt-1">
             <div>
               <input
                 type="password"
+                inputMode="numeric"
                 maxLength={6}
+                autoFocus
                 value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="PIN Admin (Default: 1234)"
-                className="w-full text-center tracking-widest text-lg font-mono bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-navy-950 focus:outline-none focus:border-navy-600 focus:bg-white transition"
+                onChange={(e) => {
+                  setPinInput(e.target.value);
+                  if (pinError) setPinError(false);
+                }}
+                placeholder="• • • •"
+                className="w-full text-center tracking-[0.55em] text-2xl font-mono bg-white/5 border border-white/15 rounded-2xl px-4 py-3.5 text-white placeholder:text-slate-500 focus:outline-none focus:border-gold-400 focus:bg-white/10 transition"
               />
             </div>
 
             {pinError && (
-              <p className="text-xs text-rose-600 font-semibold">
+              <p className="text-xs text-rose-400 font-semibold">
                 PIN salah. Silakan coba lagi.
               </p>
             )}
 
             <button
               type="submit"
-              className="w-full py-3 bg-navy-950 hover:bg-navy-900 text-white font-bold text-xs rounded-xl transition shadow-md"
+              className="w-full py-3.5 bg-gradient-to-r from-gold-400 to-gold-500 hover:brightness-105 text-navy-950 font-extrabold text-xs tracking-wide rounded-2xl transition shadow-[0_8px_24px_rgba(212,175,55,0.28)]"
             >
-              Buka Pengaturan
+              Buka Panel Admin
             </button>
           </form>
         </div>
@@ -1417,102 +1446,331 @@ export function Admin({ setActivePage }) {
     );
   }
 
+  const publicCount = allMoments.filter((m) => m.visibility !== 'private').length;
+  const privateCount = allMoments.filter((m) => m.visibility === 'private').length;
+  const isGoogleConnected = Boolean(
+    googleForm.sheetsWebhookUrl &&
+      googleForm.sheetsWebhookUrl.startsWith('http') &&
+      googleForm.sheetsWebhookUrl.includes('/exec')
+  );
+
+  const navTabs = [
+    { id: 'wedding_info', label: 'Acara & Banner', shortLabel: 'Acara', icon: Heart },
+    { id: 'moments', label: 'Momen', shortLabel: 'Momen', icon: ImageIcon, badge: stats.moments },
+    { id: 'google', label: 'Integrasi Google', shortLabel: 'Google', icon: Database, dot: isGoogleConnected ? 'emerald' : 'amber' },
+    { id: 'export', label: 'Ekspor Data', shortLabel: 'Ekspor', icon: FileSpreadsheet },
+    { id: 'security', label: 'Keamanan', shortLabel: 'PIN', icon: Key },
+  ];
+
+  const handleSelectTab = (tabId, btnEl) => {
+    setActiveTab(tabId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (btnEl && typeof btnEl.scrollIntoView === 'function') {
+      btnEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  };
+
+  const scrollToSection = (sectionId) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
-    <div className="space-y-6 pb-24 animate-fade-in max-w-4xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <span className="text-[10px] font-bold text-navy-900 uppercase tracking-widest bg-navy-50 px-2.5 py-1 rounded-full border border-navy-200 inline-block mb-1">
-            Master Controller
-          </span>
-          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-navy-950">
-            Panel Admin Pernikahan
-          </h2>
-          <p className="text-xs text-slate-500">
-            Kelola informasi acara, tautan & QR berbagi momen, integrasi Google Sheets & Drive, serta keamanan.
-          </p>
+    <div className="min-h-screen bg-[#F4F6FA] text-slate-800 flex flex-col font-sans scroll-smooth">
+      {/* STICKY MODERN TOP NAVIGATION BAR */}
+      <header className="sticky top-0 z-40 bg-[#090E1A]/95 backdrop-blur-xl border-b border-white/10 shadow-[0_6px_28px_rgba(7,15,30,0.22)]">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+          {/* Left: Back arrow + Brand */}
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setActivePage('home')}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/10 transition shrink-0"
+              title="Kembali ke Beranda"
+              aria-label="Kembali ke Beranda"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+
+            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-gold-600 via-gold-400 to-amber-200 p-[1.5px] shrink-0 shadow-sm">
+              <div className="w-full h-full rounded-full bg-[#0A1324] flex items-center justify-center">
+                <span className="font-serif text-xs font-bold text-gold-300 tracking-wider">
+                  {(weddingForm.initials || 'CM').toUpperCase()}
+                </span>
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="font-serif text-sm sm:text-base font-bold text-white truncate">
+                  {weddingForm.groomName || 'Cecep'} &amp; {weddingForm.brideName || 'Memey'}
+                </h1>
+                <span
+                  className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${
+                    isGoogleConnected
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-400/30'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isGoogleConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                    }`}
+                  />
+                  {isGoogleConnected ? 'Live' : 'Lokal'}
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-400 font-medium tracking-wider uppercase truncate">
+                Admin Panel • {weddingForm.weddingDateFormatted || 'Wedding Live'}
+              </p>
+            </div>
+          </div>
+
+          {/* Center: Desktop Top Nav Tabs */}
+          <nav className="hidden lg:flex items-center gap-1 bg-white/[0.06] border border-white/10 p-1 rounded-2xl">
+            {navTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={(e) => handleSelectTab(tab.id, e.currentTarget)}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-gold-400 to-gold-500 text-navy-950 font-bold shadow-[0_2px_12px_rgba(212,175,55,0.3)]'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                  {typeof tab.badge === 'number' && (
+                    <span
+                      className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                        isActive ? 'bg-navy-950/15 text-navy-950' : 'bg-white/15 text-gold-300'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                  {tab.dot && !isActive && (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        tab.dot === 'emerald' ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Actions */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActivePage('live')}
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/10 text-[11px] font-semibold transition"
+              title="Buka Layar Proyektor / TV"
+            >
+              <Tv className="w-3.5 h-3.5 text-gold-400" />
+              <span className="hidden sm:inline">Live TV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAuthenticated(false)}
+              className="p-2 sm:px-3 sm:py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10 text-[11px] font-semibold flex items-center gap-1.5 transition"
+              title="Kunci Panel Admin"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Kunci</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setActivePage('live')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-navy-950 text-white text-xs font-semibold hover:bg-navy-900 transition shadow-sm"
-          >
-            <Tv className="w-3.5 h-3.5 text-gold-400" />
-            <span>Buka Layar Proyektor</span>
-          </button>
-          <button
-            onClick={() => setIsAuthenticated(false)}
-            className="text-xs text-slate-500 hover:text-slate-800 underline"
-          >
-            Kunci Kembali
-          </button>
+        {/* Mobile / Tablet Smooth Scrollable Top Nav Tabs */}
+        <div className="lg:hidden border-t border-white/[0.07] bg-[#090E1A]/90">
+          <nav className="max-w-6xl mx-auto px-3 py-2 flex items-center gap-1.5 overflow-x-auto scroll-smooth snap-x no-scrollbar">
+            {navTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={(e) => handleSelectTab(tab.id, e.currentTarget)}
+                  className={`snap-center flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-gold-400 to-gold-500 text-navy-950 font-bold shadow-[0_2px_10px_rgba(212,175,55,0.28)]'
+                      : 'bg-white/[0.06] text-slate-300 hover:text-white border border-white/10'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.shortLabel}</span>
+                  {typeof tab.badge === 'number' && (
+                    <span
+                      className={`px-1.5 rounded-full text-[10px] font-bold ${
+                        isActive ? 'bg-navy-950/15 text-navy-950' : 'bg-white/15 text-gold-300'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                  {tab.dot && !isActive && (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        tab.dot === 'emerald' ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </div>
-      </div>
+      </header>
 
-      {/* Tabs Selector */}
-      <div className="flex items-center gap-1.5 p-1 bg-slate-100 border border-slate-200 rounded-2xl overflow-x-auto">
-        <button
-          onClick={() => setActiveTab('wedding_info')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-            activeTab === 'wedding_info'
-              ? 'bg-navy-950 text-white shadow-xs font-bold'
-              : 'text-slate-600 hover:text-navy-900'
-          }`}
-        >
-          <Heart className="w-3.5 h-3.5" />
-          <span>Nama & Waktu Acara</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('moments')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-            activeTab === 'moments'
-              ? 'bg-navy-950 text-white shadow-xs font-bold'
-              : 'text-slate-600 hover:text-navy-900'
-          }`}
-        >
-          <ImageIcon className="w-3.5 h-3.5" />
-          <span>Semua Momen ({stats.moments})</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('google')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-            activeTab === 'google'
-              ? 'bg-navy-950 text-white shadow-xs font-bold'
-              : 'text-slate-600 hover:text-navy-900'
-          }`}
-        >
-          <Database className="w-3.5 h-3.5" />
-          <span>Integrasi Google</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('export')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-            activeTab === 'export'
-              ? 'bg-navy-950 text-white shadow-xs font-bold'
-              : 'text-slate-600 hover:text-navy-900'
-          }`}
-        >
-          <FileSpreadsheet className="w-3.5 h-3.5" />
-          <span>Ekspor Data (Excel/CSV)</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('security')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-            activeTab === 'security'
-              ? 'bg-navy-950 text-white shadow-xs font-bold'
-              : 'text-slate-600 hover:text-navy-900'
-          }`}
-        >
-          <Key className="w-3.5 h-3.5" />
-          <span>PIN Keamanan</span>
-        </button>
-      </div>
+      {/* MAIN CONTENT WORKSPACE */}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6 pb-24">
+        {/* Compact KPI Summary Strip */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => handleSelectTab('moments')}
+            className="text-left bg-white hover:bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-2"
+          >
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Total Momen
+              </p>
+              <p className="font-serif text-2xl font-bold text-navy-950 mt-0.5">
+                {stats.moments}
+              </p>
+              <p className="text-[10px] text-slate-500 mt-0.5">
+                {publicCount} Publik • {privateCount} Privat
+              </p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-navy-950 text-gold-400 flex items-center justify-center shrink-0">
+              <ImageIcon className="w-5 h-5" />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab('export')}
+            className="text-left bg-white hover:bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-2"
+          >
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Ucapan &amp; Doa
+              </p>
+              <p className="font-serif text-2xl font-bold text-navy-950 mt-0.5">
+                {stats.wishes}
+              </p>
+              <p className="text-[10px] text-slate-500 mt-0.5">
+                Teks &amp; Voice Note
+              </p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 border border-amber-200/70 flex items-center justify-center shrink-0">
+              <Heart className="w-5 h-5" />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab('google')}
+            className="text-left bg-white hover:bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Google Sync
+              </p>
+              <p
+                className={`text-sm font-bold mt-1.5 flex items-center gap-1.5 ${
+                  isGoogleConnected ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    isGoogleConnected ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                />
+                <span className="truncate">{isGoogleConnected ? 'Terhubung' : 'Belum Diset'}</span>
+              </p>
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                Sheets &amp; Drive
+              </p>
+            </div>
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                isGoogleConnected
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200/70'
+              }`}
+            >
+              <Cloud className="w-5 h-5" />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('wedding_info');
+              setTimeout(() => scrollToSection('sec-qr'), 80);
+            }}
+            className="text-left bg-white hover:bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                QR &amp; Banner
+              </p>
+              <p className="text-sm font-bold text-navy-950 mt-1.5 truncate">
+                60×160 cm
+              </p>
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                PDF &amp; Vector SVG
+              </p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-navy-950 border border-slate-200 flex items-center justify-center shrink-0">
+              <QrCode className="w-5 h-5" />
+            </div>
+          </button>
+        </section>
 
       {/* TAB 1: NAMA PENGANTIN & WAKTU ACARA */}
       {activeTab === 'wedding_info' && (
-        <div className="space-y-6">
-          <form onSubmit={handleSaveWeddingSettings} className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+        <div className="space-y-6 animate-admin-in">
+          {/* Smooth Jump Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth pb-0.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-1">
+              Lompat ke:
+            </span>
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-info')}
+              className="px-3 py-1.5 rounded-full bg-white hover:bg-navy-950 hover:text-white border border-slate-200 text-[11px] font-semibold text-slate-700 whitespace-nowrap transition shadow-xs"
+            >
+              Informasi Acara
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-bg')}
+              className="px-3 py-1.5 rounded-full bg-white hover:bg-navy-950 hover:text-white border border-slate-200 text-[11px] font-semibold text-slate-700 whitespace-nowrap transition shadow-xs"
+            >
+              Foto Background
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-qr')}
+              className="px-3 py-1.5 rounded-full bg-white hover:bg-navy-950 hover:text-white border border-slate-200 text-[11px] font-semibold text-slate-700 whitespace-nowrap transition shadow-xs"
+            >
+              Barcode &amp; Banner
+            </button>
+          </div>
+
+          <form id="sec-info" onSubmit={handleSaveWeddingSettings} className="scroll-mt-nav bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-5">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 className="font-serif font-bold text-lg text-navy-950">
               Informasi Mempelai & Acara
@@ -1702,7 +1960,7 @@ export function Admin({ setActivePage }) {
             </div>
 
             {/* Hero Background Image Upload */}
-            <div className="sm:col-span-2 p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+            <div id="sec-bg" className="scroll-mt-nav sm:col-span-2 p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <label className="block text-xs font-bold text-navy-950">
@@ -1799,7 +2057,7 @@ export function Admin({ setActivePage }) {
         </form>
 
         {/* CARD: BAGIKAN KE WHATSAPP & SOSIAL MEDIA */}
-        <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+        <div id="sec-qr" className="scroll-mt-nav bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-5">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <MessageCircle className="w-5 h-5 text-emerald-600" />
@@ -1975,7 +2233,7 @@ export function Admin({ setActivePage }) {
 
       {/* TAB 3: INTEGRASI GOOGLE SHEETS & DRIVE */}
       {activeTab === 'google' && (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-admin-in">
           <form onSubmit={handleSaveGoogleSettings} className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
@@ -2135,7 +2393,7 @@ export function Admin({ setActivePage }) {
 
       {/* TAB: SEMUA MOMEN (PUBLIK & PRIVAT) */}
       {activeTab === 'moments' && (
-        <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+        <div className="animate-admin-in bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-serif font-bold text-lg text-navy-950">
@@ -2181,7 +2439,7 @@ export function Admin({ setActivePage }) {
               );
             }
             return (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {list.map((m) => {
                   const isVid = m.type === 'video' || m.type === 'boomerang';
                   const downloadHref = m.driveFileId
@@ -2272,7 +2530,7 @@ export function Admin({ setActivePage }) {
 
       {/* TAB 3: EKSPOR DATA CSV */}
       {activeTab === 'export' && (
-        <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+        <div className="animate-admin-in bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
             <FileSpreadsheet className="w-5 h-5 text-navy-800" />
             <h3 className="font-serif font-bold text-lg text-navy-950">
@@ -2317,7 +2575,7 @@ export function Admin({ setActivePage }) {
 
       {/* TAB 6: KEAMANAN, PIN & RESET DATA */}
       {activeTab === 'security' && (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-admin-in">
           <form onSubmit={handleSavePinSettings} className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-serif font-bold text-lg text-navy-950">
@@ -2432,6 +2690,7 @@ export function Admin({ setActivePage }) {
           </div>
         </div>
       )}
+      </main>
     </div>
   );
 }

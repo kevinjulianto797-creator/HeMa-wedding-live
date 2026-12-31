@@ -101,3 +101,38 @@
 .animate-gold-pulse {
   animation: goldPulse 2s infinite ease-in-out;
 }
+
+/* Smooth Admin Transitions & Utilities */
+@keyframes adminFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-admin-in {
+  animation: adminFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-mt-nav {
+  scroll-margin-top: 112px;
+}
+
+@media (min-width: 1024px) {
+  .scroll-mt-nav {
+    scroll-margin-top: 84px;
+  }
+}
