@@ -256,6 +256,195 @@ export function Admin({ setActivePage }) {
     a.click();
   };
 
+  const handleDownloadQrSvg = async () => {
+    try {
+      const shareUrl = getShareableWeddingUrl(weddingForm);
+      const svgString = await QRCode.toString(shareUrl, {
+        type: 'svg',
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#0A192F', light: '#FFFFFF' },
+      });
+      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `QR-Vector-Berbagi-Momen-${(weddingForm.groomName || 'Pernikahan').replace(/\s+/g, '_')}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error('Error exporting QR SVG:', err);
+      alert('Gagal membuat file SVG QR: ' + (err.message || 'Terjadi kesalahan'));
+    }
+  };
+
+  const handleDownloadBannerSvg = async () => {
+    const escapeXml = (str) =>
+      String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+
+    try {
+      const latest = { ...getWeddingSettings(), ...weddingForm };
+      const groom = (latest.groomName || 'Cecep').trim();
+      const bride = (latest.brideName || 'Memey').trim();
+      const coupleTitle = `${groom} & ${bride}`;
+      const initials = (latest.initials || `${groom[0] || 'C'}${bride[0] || 'M'}`).toUpperCase();
+      const dateText = latest.weddingDateFormatted || 'Hari Bahagia';
+      const venueText = latest.venueName || 'Lokasi Acara';
+      const hashtag = latest.hashtag || `#${groom.replace(/\s+/g, '')}${bride.replace(/\s+/g, '')}Wedding`;
+      const displayUrl = getCleanCoupleUrl(latest).replace(/^https?:\/\//, '');
+      const shareUrl = getShareableWeddingUrl(latest);
+
+      // Build pure vector QR SVG inner markup
+      const rawQrSvg = await QRCode.toString(shareUrl, {
+        type: 'svg',
+        margin: 1,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#0A192F', light: '#FFFFFF' },
+      });
+      const vbMatch = rawQrSvg.match(/viewBox="([^"]+)"/);
+      const qrViewBox = vbMatch ? vbMatch[1] : '0 0 33 33';
+      const qrInner = rawQrSvg
+        .replace(/^[\s\S]*?<svg[^>]*>/, '')
+        .replace(/<\/svg>\s*$/, '');
+
+      // Embed hero background image as data URI when possible so SVG is 100% standalone
+      let bgHref = (latest.heroBgUrl || getWeddingSettings().heroBgUrl || '').trim();
+      if (!bgHref) {
+        bgHref = `${window.location.origin}/default-hero-bg.jpg`;
+      }
+      if (bgHref && !bgHref.startsWith('data:')) {
+        try {
+          const resp = await fetch(bgHref, { referrerPolicy: 'no-referrer' });
+          if (resp.ok) {
+            const b = await resp.blob();
+            bgHref = await new Promise((resolve) => {
+              const r = new FileReader();
+              r.onloadend = () => resolve(String(r.result || bgHref));
+              r.readAsDataURL(b);
+            });
+          }
+        } catch {
+          // Keep original URL if cross-origin fetch blocked
+        }
+      }
+
+      const svgDoc = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="600mm" height="1600mm" viewBox="0 0 600 1600">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&amp;family=Playfair+Display:ital,wght@0,500;0,700;1,500&amp;family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap');
+      .serif { font-family: 'Playfair Display', Georgia, serif; }
+      .script { font-family: 'Great Vibes', 'Playfair Display', cursive; }
+      .sans { font-family: 'Plus Jakarta Sans', Arial, sans-serif; }
+      .mono { font-family: monospace; }
+    </style>
+    <clipPath id="photoClip">
+      <rect x="0" y="0" width="600" height="620" />
+    </clipPath>
+    <linearGradient id="photoFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.08" />
+      <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="85%" stop-color="#FFFFFF" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1" />
+    </linearGradient>
+    <linearGradient id="goldDivider" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0" />
+      <stop offset="50%" stop-color="#D4AF37" stop-opacity="1" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Clean White Background -->
+  <rect x="0" y="0" width="600" height="1600" fill="#FFFFFF" />
+
+  <!-- Top Uploaded Hero Background Photo with smooth white fade -->
+  <g clip-path="url(#photoClip)">
+    <image href="${escapeXml(bgHref)}" x="0" y="0" width="600" height="620" preserveAspectRatio="xMidYMin slice" />
+    <rect x="0" y="0" width="600" height="620" fill="url(#photoFade)" />
+  </g>
+
+  <!-- Outer Gold & Inner Dashed Navy Vector Borders -->
+  <rect x="18" y="18" width="564" height="1564" rx="10" fill="none" stroke="#B8860B" stroke-width="1.6" stroke-opacity="0.78" />
+  <rect x="24" y="24" width="552" height="1552" rx="7" fill="none" stroke="#0A192F" stroke-width="0.7" stroke-opacity="0.25" stroke-dasharray="4 3" />
+
+  <!-- Monogram Circle -->
+  <circle cx="300" cy="542" r="21" fill="#FFFFFF" stroke="#D4AF37" stroke-width="1.5" />
+  <text x="300" y="547" text-anchor="middle" class="serif" font-size="14" font-weight="700" fill="#0A192F" letter-spacing="1">${escapeXml(initials)}</text>
+
+  <!-- Eyebrow & Couple Names -->
+  <text x="300" y="586" text-anchor="middle" class="sans" font-size="9" font-weight="800" fill="#B8860B" letter-spacing="3.2">THE WEDDING OF</text>
+  <text x="300" y="646" text-anchor="middle" class="script" font-size="56" fill="#0A192F">${escapeXml(coupleTitle)}</text>
+
+  <!-- Headline & Subline -->
+  <text x="300" y="688" text-anchor="middle" class="serif" font-size="17" font-weight="700" fill="#0A192F">Abadikan &amp; Bagikan</text>
+  <text x="300" y="710" text-anchor="middle" class="serif" font-size="17" font-weight="700" fill="#0A192F">Momen Bahagia Kami</text>
+  <text x="300" y="734" text-anchor="middle" class="sans" font-size="10" font-style="italic" fill="#475569">Setiap senyum dan doa Anda adalah kenangan terindah bagi kami.</text>
+
+  <!-- Pure Vector QR Card (Lowered) -->
+  <rect x="162" y="762" width="276" height="316" rx="14" fill="#FFFFFF" stroke="#0A192F" stroke-width="1.8" />
+  <svg x="178" y="778" width="244" height="244" viewBox="${qrViewBox}">
+    ${qrInner}
+  </svg>
+  <rect x="206" y="1034" width="188" height="26" rx="13" fill="#0A192F" />
+  <text x="300" y="1050.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B" letter-spacing="1.2">SCAN DENGAN KAMERA HP</text>
+  <text x="300" y="1102" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#0A192F">${escapeXml(displayUrl)}</text>
+
+  <!-- 4-Step Guest Guide Box -->
+  <rect x="52" y="1148" width="496" height="216" rx="12" fill="#F8FAFC" stroke="#D4AF37" stroke-width="1" stroke-opacity="0.7" />
+  <text x="300" y="1182" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#0A192F" letter-spacing="1">CARANYA MUDAH</text>
+
+  <circle cx="88" cy="1216" r="11" fill="#0A192F" />
+  <text x="88" y="1220" text-anchor="middle" class="sans" font-size="10" font-weight="800" fill="#F2D06B">1</text>
+  <text x="112" y="1220" class="sans" font-size="10.5" fill="#1E293B">Scan QR Code di atas dengan kamera HP Anda</text>
+
+  <circle cx="88" cy="1256" r="11" fill="#0A192F" />
+  <text x="88" y="1260" text-anchor="middle" class="sans" font-size="10" font-weight="800" fill="#F2D06B">2</text>
+  <text x="112" y="1260" class="sans" font-size="10.5" fill="#1E293B">Ambil Foto, Boomerang, atau Video dari kamera / galeri</text>
+
+  <circle cx="88" cy="1296" r="11" fill="#0A192F" />
+  <text x="88" y="1300" text-anchor="middle" class="sans" font-size="10" font-weight="800" fill="#F2D06B">3</text>
+  <text x="112" y="1300" class="sans" font-size="10.5" fill="#1E293B">Pilih Bingkai &amp; kirim ucapan Teks / Voice Note (Publik / Privat)</text>
+
+  <circle cx="88" cy="1336" r="11" fill="#0A192F" />
+  <text x="88" y="1340" text-anchor="middle" class="sans" font-size="10" font-weight="800" fill="#F2D06B">4</text>
+  <text x="112" y="1340" class="sans" font-size="10.5" fill="#1E293B">Klik Kirim! Momen langsung tampil di galeri bersama</text>
+
+  <!-- Footer -->
+  <rect x="230" y="1408" width="140" height="1" fill="url(#goldDivider)" />
+  <text x="300" y="1430" text-anchor="middle" class="sans" font-size="8.5" fill="#64748B">Tanpa perlu download aplikasi • Gratis &amp; praktis</text>
+  <text x="300" y="1454" text-anchor="middle" class="sans" font-size="12" font-weight="800" fill="#B8860B" letter-spacing="1">${escapeXml(hashtag)}</text>
+  <text x="300" y="1478" text-anchor="middle" class="sans" font-size="9.5" font-weight="700" fill="#334155">${escapeXml(dateText)}</text>
+  <text x="300" y="1496" text-anchor="middle" class="sans" font-size="9" fill="#334155">${escapeXml(venueText)}</text>
+
+  <!-- Promo WA Line -->
+  <line x1="205" y1="1518" x2="395" y2="1518" stroke="#0A192F" stroke-opacity="0.18" stroke-width="0.6" stroke-dasharray="3 3" />
+  <text x="300" y="1538" text-anchor="middle" class="sans" font-size="8.5" fill="#64748B">Pengen acaramu seperti ini?</text>
+  <text x="300" y="1555" text-anchor="middle" class="sans" font-size="9" fill="#64748B">Hubungi WA <tspan font-weight="800" fill="#0A192F">085117567796</tspan></text>
+</svg>`;
+
+      const blob = new Blob([svgDoc], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Banner-60x160cm-Vector-${groom.replace(/\s+/g, '_')}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error('Error exporting Banner SVG:', err);
+      alert('Gagal membuat Banner Vector SVG: ' + (err.message || 'Terjadi kesalahan'));
+    }
+  };
+
   const handlePrintBarcodePdf = () => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
@@ -1480,11 +1669,31 @@ export function Admin({ setActivePage }) {
 
                 <button
                   type="button"
+                  onClick={handleDownloadBannerSvg}
+                  className="px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition"
+                  title="Unduh file mentahan Vector SVG ukuran 60x160 cm (bisa dibuka di CorelDRAW / Illustrator / Canva)"
+                >
+                  <Download className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Banner Vector (.SVG)</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={handlePrintBarcodePdf}
                   className="px-3.5 py-2.5 bg-navy-50 hover:bg-navy-100 text-navy-950 border border-navy-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
                 >
                   <Printer className="w-3.5 h-3.5 text-navy-700" />
                   <span>Cetak A4 / Standee Meja</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadQrSvg}
+                  className="px-3.5 py-2.5 bg-slate-200 hover:bg-slate-300 text-navy-950 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
+                  title="Unduh QR Code Vector SVG mentahan"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>QR Vector (.SVG)</span>
                 </button>
 
                 <button
