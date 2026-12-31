@@ -397,25 +397,87 @@ export function Admin({ setActivePage }) {
   <text x="300" y="1050.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B" letter-spacing="1.2">SCAN DENGAN KAMERA HP</text>
   <text x="300" y="1102" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#0A192F">${escapeXml(displayUrl)}</text>
 
-  <!-- 4-Step Guest Guide Box -->
-  <rect x="52" y="1148" width="496" height="216" rx="12" fill="#F8FAFC" stroke="#D4AF37" stroke-width="1" stroke-opacity="0.7" />
-  <text x="300" y="1182" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#0A192F" letter-spacing="1">CARANYA MUDAH</text>
+  <!-- 4-Step Visual Illustrated Guest Guide (2x2 Grid, pure vector) -->
+  <rect x="48" y="1136" width="504" height="252" rx="14" fill="#F8FAFC" stroke="#D4AF37" stroke-width="1" stroke-opacity="0.72" />
+  <text x="300" y="1166" text-anchor="middle" class="serif" font-size="13.5" font-weight="700" fill="#0A192F" letter-spacing="1.2">CARANYA MUDAH</text>
 
-  <circle cx="88" cy="1216" r="11" fill="#0A192F" />
-  <text x="88" y="1220" text-anchor="middle" class="sans" font-size="10" font-weight="800" fill="#F2D06B">1</text>
-  <text x="112" y="1220" class="sans" font-size="10.5" fill="#1E293B">Scan QR Code di atas dengan kamera HP Anda</text>
+  <!-- Step 1 Card: Scan QR -->
+  <rect x="66" y="1182" width="224" height="90" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.9" />
+  <circle cx="84" cy="1199" r="9" fill="#0A192F" />
+  <text x="84" y="1202.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">1</text>
+  <!-- Phone + QR Scanner vector icon -->
+  <g transform="translate(88, 1212)">
+    <rect x="0" y="0" width="32" height="46" rx="5" fill="#0A192F" />
+    <rect x="3" y="5" width="26" height="35" rx="2" fill="#FFFFFF" />
+    <path d="M7 12 V9 H11 M21 9 H25 V12 M25 32 V35 H21 M11 35 H7 V32" fill="none" stroke="#B8860B" stroke-width="1.6" stroke-linecap="round" />
+    <rect x="10" y="14" width="5" height="5" fill="#0A192F" />
+    <rect x="17" y="14" width="5" height="5" fill="#0A192F" />
+    <rect x="10" y="21" width="5" height="5" fill="#0A192F" />
+    <rect x="17" y="21" width="3" height="3" fill="#0A192F" />
+    <line x1="6" y1="22.5" x2="26" y2="22.5" stroke="#D4AF37" stroke-width="1.5" />
+    <circle cx="16" cy="43" r="1.4" fill="#F2D06B" />
+  </g>
+  <text x="134" y="1229" class="sans" font-size="11" font-weight="800" fill="#0A192F">Scan QR Code</text>
+  <text x="134" y="1244" class="sans" font-size="9" fill="#475569">Arahkan kamera HP</text>
+  <text x="134" y="1256" class="sans" font-size="9" fill="#475569">ke kode QR di atas</text>
 
-  <circle cx="88" cy="1256" r="11" fill="#0A192F" />
-  <text x="88" y="1260" text-anchor="middle" class="sans" font-size="10" font-weight="800" fill="#F2D06B">2</text>
-  <text x="112" y="1260" class="sans" font-size="10.5" fill="#1E293B">Ambil Foto, Boomerang, atau Video dari kamera / galeri</text>
+  <!-- Step 2 Card: Ambil Momen -->
+  <rect x="310" y="1182" width="224" height="90" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.9" />
+  <circle cx="328" cy="1199" r="9" fill="#0A192F" />
+  <text x="328" y="1202.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">2</text>
+  <!-- Camera vector icon -->
+  <g transform="translate(332, 1216)">
+    <rect x="0" y="8" width="40" height="28" rx="5" fill="#0A192F" />
+    <path d="M11 8 L14 3 H26 L29 8 Z" fill="#0A192F" />
+    <circle cx="20" cy="22" r="9.5" fill="#FFFFFF" />
+    <circle cx="20" cy="22" r="6.5" fill="#0A192F" />
+    <circle cx="18" cy="20" r="2" fill="#F2D06B" />
+    <circle cx="33" cy="14" r="2" fill="#F2D06B" />
+  </g>
+  <text x="384" y="1229" class="sans" font-size="11" font-weight="800" fill="#0A192F">Ambil Momen</text>
+  <text x="384" y="1244" class="sans" font-size="9" fill="#475569">Foto, Boomerang, atau</text>
+  <text x="384" y="1256" class="sans" font-size="9" fill="#475569">Video (kamera / galeri)</text>
 
-  <circle cx="88" cy="1296" r="11" fill="#0A192F" />
-  <text x="88" y="1300" text-anchor="middle" class="sans" font-size="10" font-weight="800" fill="#F2D06B">3</text>
-  <text x="112" y="1300" class="sans" font-size="10.5" fill="#1E293B">Pilih Bingkai &amp; kirim ucapan Teks / Voice Note (Publik / Privat)</text>
+  <!-- Connector Arrow 1 -> 2 -->
+  <path d="M292 1227 H308 M304 1223 L308 1227 L304 1231" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
 
-  <circle cx="88" cy="1336" r="11" fill="#0A192F" />
-  <text x="88" y="1340" text-anchor="middle" class="sans" font-size="10" font-weight="800" fill="#F2D06B">4</text>
-  <text x="112" y="1340" class="sans" font-size="10.5" fill="#1E293B">Klik Kirim! Momen langsung tampil di galeri bersama</text>
+  <!-- Step 3 Card: Pilih Bingkai & Doa -->
+  <rect x="66" y="1284" width="224" height="90" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.9" />
+  <circle cx="84" cy="1301" r="9" fill="#0A192F" />
+  <text x="84" y="1304.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">3</text>
+  <!-- Polaroid Frame + Mic vector icon -->
+  <g transform="translate(86, 1314)">
+    <rect x="0" y="0" width="32" height="40" rx="3" fill="#FFFFFF" stroke="#0A192F" stroke-width="1.6" />
+    <rect x="3.5" y="3.5" width="25" height="24" rx="1.5" fill="#E2E8F0" />
+    <path d="M6 25 L13 17 L19 22 L23 19 L27 25 Z" fill="#0A192F" opacity="0.65" />
+    <circle cx="10.5" cy="10.5" r="2.5" fill="#D4AF37" />
+    <rect x="8" y="31.5" width="16" height="2.2" rx="1" fill="#B8860B" />
+    <!-- Mini gold mic badge -->
+    <circle cx="31" cy="31" r="9" fill="#0A192F" stroke="#FFFFFF" stroke-width="1.4" />
+    <rect x="28.7" y="25.5" width="4.6" height="7" rx="2.3" fill="#F2D06B" />
+    <path d="M26.8 31 A4.2 4.2 0 0 0 35.2 31 M31 35 V37" fill="none" stroke="#F2D06B" stroke-width="1.3" stroke-linecap="round" />
+  </g>
+  <text x="134" y="1331" class="sans" font-size="11" font-weight="800" fill="#0A192F">Bingkai &amp; Doa</text>
+  <text x="134" y="1346" class="sans" font-size="9" fill="#475569">Pilih White / Dark +</text>
+  <text x="134" y="1358" class="sans" font-size="9" fill="#475569">ucapan teks / suara</text>
+
+  <!-- Step 4 Card: Kirim & Tampil Live -->
+  <rect x="310" y="1284" width="224" height="90" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.9" />
+  <circle cx="328" cy="1301" r="9" fill="#0A192F" />
+  <text x="328" y="1304.5" text-anchor="middle" class="sans" font-size="8.5" font-weight="800" fill="#F2D06B">4</text>
+  <!-- Paper Plane Send + Sparkle vector icon -->
+  <g transform="translate(332, 1314)">
+    <circle cx="20" cy="20" r="19" fill="#0A192F" />
+    <path d="M11 20 L29 12 L24 29 L18.5 22.5 L11 20 Z" fill="#F2D06B" />
+    <line x1="18.5" y1="22.5" x2="29" y2="12" stroke="#0A192F" stroke-width="1.2" />
+    <circle cx="35" cy="7" r="3" fill="#D4AF37" />
+  </g>
+  <text x="384" y="1331" class="sans" font-size="11" font-weight="800" fill="#0A192F">Kirim &amp; Live!</text>
+  <text x="384" y="1346" class="sans" font-size="9" fill="#475569">Pilih Publik / Privat</text>
+  <text x="384" y="1358" class="sans" font-size="9" fill="#475569">langsung tampil di galeri</text>
+
+  <!-- Connector Arrow 3 -> 4 -->
+  <path d="M292 1329 H308 M304 1325 L308 1329 L304 1333" fill="none" stroke="#D4AF37" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
 
   <!-- Footer -->
   <rect x="230" y="1408" width="140" height="1" fill="url(#goldDivider)" />
@@ -868,10 +930,9 @@ export function Admin({ setActivePage }) {
             .steps-box {
               width: 100%;
               background: #F8FAFC;
-              border: 0.8mm solid rgba(212, 175, 55, 0.6);
-              border-radius: 12mm;
-              padding: 16mm 22mm;
-              text-align: left;
+              border: 0.8mm solid rgba(212, 175, 55, 0.72);
+              border-radius: 14mm;
+              padding: 14mm 18mm 16mm;
             }
             .steps-title {
               font-family: 'Playfair Display', serif;
@@ -880,38 +941,82 @@ export function Admin({ setActivePage }) {
               color: #0A192F;
               text-align: center;
               margin: 0 0 11mm;
-              letter-spacing: 0.8mm;
+              letter-spacing: 1mm;
               text-transform: uppercase;
             }
-            .step-row {
+            .steps-grid {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 10mm 16mm;
+              position: relative;
+            }
+            .step-card {
+              position: relative;
+              background: #FFFFFF;
+              border: 0.7mm solid #E2E8F0;
+              border-radius: 10mm;
+              padding: 11mm 10mm;
               display: flex;
               align-items: center;
-              gap: 10mm;
-              margin-bottom: 8mm;
+              gap: 8mm;
+              text-align: left;
+              box-shadow: 0 3mm 8mm rgba(10, 25, 47, 0.04);
             }
-            .step-row:last-child {
-              margin-bottom: 0;
-            }
-            .step-num {
-              width: 17mm;
-              height: 17mm;
+            .step-badge {
+              position: absolute;
+              top: 5mm;
+              left: 5mm;
+              width: 14mm;
+              height: 14mm;
               border-radius: 50%;
               background: #0A192F;
               color: #F2D06B;
-              font-size: 9mm;
+              font-size: 7.5mm;
               font-weight: 800;
               display: flex;
               align-items: center;
               justify-content: center;
+            }
+            .step-icon {
+              width: 36mm;
+              height: 36mm;
               flex-shrink: 0;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              margin-top: 4mm;
             }
-            .step-text {
-              font-size: 8.6mm;
-              color: #1E293B;
-              line-height: 1.4;
+            .step-icon svg {
+              width: 100%;
+              height: 100%;
+              display: block;
             }
-            .step-text strong {
+            .step-copy {
+              min-width: 0;
+              flex: 1;
+            }
+            .step-heading {
+              font-size: 9.2mm;
+              font-weight: 800;
               color: #0A192F;
+              margin: 0 0 2mm;
+              line-height: 1.2;
+            }
+            .step-desc {
+              font-size: 7.4mm;
+              color: #475569;
+              margin: 0;
+              line-height: 1.35;
+            }
+            .step-arrow {
+              position: absolute;
+              right: -13mm;
+              top: 50%;
+              transform: translateY(-50%);
+              color: #D4AF37;
+              font-size: 11mm;
+              font-weight: 800;
+              line-height: 1;
             }
             .divider {
               width: 120mm;
@@ -970,11 +1075,15 @@ export function Admin({ setActivePage }) {
               .qr-card img { width: 245px; height: 245px; }
               .scan-pill { font-size: 9px; letter-spacing: 1.2px; padding: 5px 15px; }
               .url-text { font-size: 11px; margin-top: 10px; }
-              .steps-box { border-width: 1px; border-radius: 12px; padding: 16px 22px; }
-              .steps-title { font-size: 13px; margin-bottom: 12px; }
-              .step-row { gap: 10px; margin-bottom: 9px; }
-              .step-num { width: 20px; height: 20px; font-size: 10px; }
-              .step-text { font-size: 10px; }
+              .steps-box { border-width: 1px; border-radius: 14px; padding: 14px 16px 16px; }
+              .steps-title { font-size: 13px; margin-bottom: 12px; letter-spacing: 1px; }
+              .steps-grid { gap: 10px 16px; }
+              .step-card { border-width: 1px; border-radius: 10px; padding: 12px 10px; gap: 8px; box-shadow: 0 3px 8px rgba(10,25,47,0.04); }
+              .step-badge { top: 5px; left: 5px; width: 17px; height: 17px; font-size: 8.5px; }
+              .step-icon { width: 38px; height: 38px; margin-top: 4px; }
+              .step-heading { font-size: 10.5px; margin-bottom: 2px; }
+              .step-desc { font-size: 8.5px; }
+              .step-arrow { right: -13px; font-size: 13px; }
               .divider { width: 120px; height: 1px; margin: 0 auto 8px; }
               .footer-note { font-size: 8.5px; margin-bottom: 5px; }
               .hashtag { font-size: 11.5px; margin-bottom: 5px; }
@@ -1023,21 +1132,83 @@ export function Admin({ setActivePage }) {
 
                 <div class="steps-box">
                   <h3 class="steps-title">Caranya Mudah</h3>
-                  <div class="step-row">
-                    <div class="step-num">1</div>
-                    <div class="step-text"><strong>Scan QR Code</strong> di atas dengan kamera HP Anda</div>
-                  </div>
-                  <div class="step-row">
-                    <div class="step-num">2</div>
-                    <div class="step-text">Ambil <strong>Foto, Boomerang, atau Video</strong> dari kamera / galeri</div>
-                  </div>
-                  <div class="step-row">
-                    <div class="step-num">3</div>
-                    <div class="step-text">Pilih <strong>Bingkai</strong> &amp; kirim ucapan <strong>Teks / Voice Note</strong> (bisa <em>Publik</em> / <em>Privat</em>)</div>
-                  </div>
-                  <div class="step-row">
-                    <div class="step-num">4</div>
-                    <div class="step-text">Klik <strong>Kirim!</strong> Momen langsung tampil di galeri bersama</div>
+                  <div class="steps-grid">
+                    <div class="step-card">
+                      <span class="step-badge">1</span>
+                      <div class="step-icon">
+                        <svg viewBox="0 0 40 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <rect x="4" y="1" width="32" height="46" rx="5" fill="#0A192F"/>
+                          <rect x="7" y="6" width="26" height="35" rx="2" fill="#FFFFFF"/>
+                          <path d="M11 13V10H15M25 10H29V13M29 33V36H25M15 36H11V33" stroke="#B8860B" stroke-width="1.8" stroke-linecap="round"/>
+                          <rect x="14" y="15" width="5" height="5" fill="#0A192F"/>
+                          <rect x="21" y="15" width="5" height="5" fill="#0A192F"/>
+                          <rect x="14" y="22" width="5" height="5" fill="#0A192F"/>
+                          <rect x="21" y="22" width="3" height="3" fill="#0A192F"/>
+                          <line x1="10" y1="23.5" x2="30" y2="23.5" stroke="#D4AF37" stroke-width="1.6"/>
+                          <circle cx="20" cy="44" r="1.4" fill="#F2D06B"/>
+                        </svg>
+                      </div>
+                      <div class="step-copy">
+                        <p class="step-heading">Scan QR Code</p>
+                        <p class="step-desc">Arahkan kamera HP ke kode QR di atas</p>
+                      </div>
+                      <span class="step-arrow">&rarr;</span>
+                    </div>
+
+                    <div class="step-card">
+                      <span class="step-badge">2</span>
+                      <div class="step-icon">
+                        <svg viewBox="0 0 44 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <rect x="2" y="10" width="40" height="26" rx="5" fill="#0A192F"/>
+                          <path d="M13 10L16 5H28L31 10H13Z" fill="#0A192F"/>
+                          <circle cx="22" cy="23" r="9" fill="#FFFFFF"/>
+                          <circle cx="22" cy="23" r="6" fill="#0A192F"/>
+                          <circle cx="20" cy="21" r="1.8" fill="#F2D06B"/>
+                          <circle cx="35" cy="16" r="2" fill="#F2D06B"/>
+                        </svg>
+                      </div>
+                      <div class="step-copy">
+                        <p class="step-heading">Ambil Momen</p>
+                        <p class="step-desc">Foto, Boomerang, atau Video (kamera / galeri)</p>
+                      </div>
+                    </div>
+
+                    <div class="step-card">
+                      <span class="step-badge">3</span>
+                      <div class="step-icon">
+                        <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <rect x="2" y="2" width="32" height="40" rx="3" fill="#FFFFFF" stroke="#0A192F" stroke-width="1.8"/>
+                          <rect x="5.5" y="5.5" width="25" height="24" rx="1.5" fill="#E2E8F0"/>
+                          <path d="M8 27L15 19L21 24L25 21L29 27H8Z" fill="#0A192F" fill-opacity="0.65"/>
+                          <circle cx="12.5" cy="12.5" r="2.5" fill="#D4AF37"/>
+                          <rect x="10" y="33.5" width="16" height="2.4" rx="1" fill="#B8860B"/>
+                          <circle cx="33" cy="33" r="9.5" fill="#0A192F" stroke="#FFFFFF" stroke-width="1.6"/>
+                          <rect x="30.6" y="27" width="4.8" height="7.5" rx="2.4" fill="#F2D06B"/>
+                          <path d="M28.5 33A4.5 4.5 0 0 0 37.5 33M33 37.5V39.5" stroke="#F2D06B" stroke-width="1.4" stroke-linecap="round"/>
+                        </svg>
+                      </div>
+                      <div class="step-copy">
+                        <p class="step-heading">Bingkai &amp; Doa</p>
+                        <p class="step-desc">Pilih White / Dark + ucapan teks / suara</p>
+                      </div>
+                      <span class="step-arrow">&rarr;</span>
+                    </div>
+
+                    <div class="step-card">
+                      <span class="step-badge">4</span>
+                      <div class="step-icon">
+                        <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <circle cx="22" cy="22" r="19" fill="#0A192F"/>
+                          <path d="M12 22L31 13L25.5 31L19.5 24.5L12 22Z" fill="#F2D06B"/>
+                          <line x1="19.5" y1="24.5" x2="31" y2="13" stroke="#0A192F" stroke-width="1.3"/>
+                          <circle cx="36" cy="9" r="3" fill="#D4AF37"/>
+                        </svg>
+                      </div>
+                      <div class="step-copy">
+                        <p class="step-heading">Kirim &amp; Live!</p>
+                        <p class="step-desc">Pilih Publik / Privat, langsung tampil di galeri</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
